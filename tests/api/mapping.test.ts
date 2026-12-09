@@ -21,6 +21,7 @@ import {
   listVendors,
   searchSuggestions,
 } from "@/lib/api";
+import { photos } from "@/data/photos";
 import { listingToDetail, listingToSummary } from "@/lib/listing-view";
 import { makeFullListing, makeMinimalListing, makeVenueListing } from "../helpers/listing-builder";
 
@@ -48,7 +49,8 @@ describe("the card (VendorSummary)", () => {
       startingPriceINR: 175000,
       priceUnit: "per_event",
       cardPhotos: listing.cardPhotos,
-      stripPhotos: listing.cardPhotos.slice(0, 7),
+      /* Cards first, then portfolio extras, capped at 7 unique photos. */
+      stripPhotos: [photos.p13, photos.p35, photos.p07, photos.p01, photos.p38, photos.p04],
       photoCount: Math.max(listing.portfolio.length, listing.cardPhotos.length),
       yearsActive: listing.yearsActive,
       avatar: listing.avatar,

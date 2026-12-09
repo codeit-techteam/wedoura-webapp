@@ -1,35 +1,28 @@
+import "@/styles/vendor-profile.css";
 import { Rail } from "@/components/browse/Rail";
 import { VendorCard } from "@/components/cards/VendorCard";
 import { PhotoTile } from "@/components/cards/PhotoTile";
 import { FilmPreview } from "@/components/media/FilmPreview";
 import { Photo } from "@/components/media/Photo";
-import { PhotoGrid } from "@/components/media/PhotoGrid";
-import { ImageReveal } from "@/components/motion/ImageReveal";
-import { MaskedHeading } from "@/components/motion/MaskedHeading";
-import { Reveal } from "@/components/motion/Reveal";
 import { AlbumList } from "@/components/profile/AlbumList";
 import { FounderBand } from "@/components/profile/FounderBand";
 import { InquiryForm } from "@/components/profile/InquiryForm";
 import { InsideStories } from "@/components/profile/InsideStories";
 import { InterviewBlock } from "@/components/profile/InterviewBlock";
-import { KindWords } from "@/components/profile/KindWords";
 import { PackageBookButton } from "@/components/profile/PackageBookButton";
+import { PortfolioCarousel } from "@/components/profile/PortfolioCarousel";
+import { ProfileChipNav } from "@/components/profile/ProfileChipNav";
 import { ShareProfileButton } from "@/components/profile/ShareProfileButton";
 import { StickyActionBar } from "@/components/profile/StickyActionBar";
-import { StickySubnav, type SubnavSection } from "@/components/profile/StickySubnav";
 import { FilmYouTube } from "@/components/profile/FilmYouTube";
 import { VenueTour } from "@/components/profile/VenueTour";
-import { cn } from "@/lib/cn";
-import { resolveTour } from "@/lib/tour";
 import { Accordion } from "@/components/ui/Accordion";
-import { Breadcrumb } from "@/components/ui/Breadcrumb";
-import { Container } from "@/components/ui/Container";
-import { Label } from "@/components/ui/Label";
 import { SaveButton } from "@/components/ui/SaveButton";
-import { Text } from "@/components/ui/Text";
 import type { CategoryFieldDef, Film, VendorDetail, VendorSummary } from "@/data/types";
+import { cn } from "@/lib/cn";
 import { formatPrice } from "@/lib/format";
 import { profileSubnav } from "@/lib/profile-sections";
+import { resolveTour } from "@/lib/tour";
 
 type Props = {
   vendor: VendorDetail;
@@ -37,8 +30,6 @@ type Props = {
   /** The vendor's category field definitions; filled values become key facts. */
   categoryFields?: CategoryFieldDef[];
 };
-
-const PORTFOLIO_INITIAL = 12;
 
 /** "mumbai-suburbs" -> "Mumbai Suburbs" */
 function cityLabel(slug: string): string {
@@ -48,68 +39,35 @@ function cityLabel(slug: string): string {
     .join(" ");
 }
 
-/** The gold verification mark. */
-function VerifiedMark({ size = 18 }: { size?: number }) {
+/** Italicise the last word of a short headline when it has two+ words. */
+function accentLast(text: string) {
+  const parts = text.trim().split(/\s+/);
+  if (parts.length < 2) return text;
+  const last = parts.pop()!;
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className="shrink-0 text-gold"
-    >
-      <path d="M12 2.8 14.3 5l3.2-.4.8 3.1 2.8 1.7-1.2 3 1.2 3-2.8 1.7-.8 3.1-3.2-.4L12 21.9 9.7 19.8l-3.2.4-.8-3.1-2.8-1.7 1.2-3-1.2-3 2.8-1.7.8-3.1 3.2.4z" />
-      <path d="m8.7 12.4 2.3 2.3 4.3-4.9" />
-    </svg>
+    <>
+      {parts.join(" ")} <em>{last}</em>
+    </>
   );
 }
 
-/** A small gold check for package inclusions. */
-function InclusionMark() {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className="mt-1 shrink-0 text-gold"
-    >
-      <path d="m4.5 12.5 5 5 10-11" />
-    </svg>
-  );
-}
-
-/** Returns true when a film has something to show or play. */
 function filmPlayable(f: Film): boolean {
   return Boolean(f.youtubeUrl || f.previewSrc || f.fullSrc);
 }
 
 /**
- * The vendor profile: full-bleed cover hero, key-facts strip, sticky chip-nav,
- * then sections in order: inside the stories → portfolio → venue → albums →
- * kind words → about → voices → founder → pricing → films → faq → inquire.
- * Every section hides when empty. Desktop and mobile share one set of markup;
- * the sticky bottom bar carries the mobile actions.
+ * Vendor profile matched to the client Wedding Bells HTML: mast + hero cover,
+ * trust strip from real listing data (no invented ratings), chip nav, then
+ * sections that hide when empty. Portfolio 360 photos open in PhotoViewer /
+ * PhotoSphere; venue tours use VenueTour unchanged.
  */
 export function VendorProfile({ vendor, similar, categoryFields }: Props) {
   const startingPrice = formatPrice(vendor.startingPriceINR, vendor.priceUnit);
   const films = vendor.films.filter(filmPlayable);
   const whatsapp = vendor.contact.whatsapp;
   const whatsappHref = whatsapp ? `https://wa.me/${whatsapp.replace(/[^0-9]/g, "")}` : undefined;
-
   const tour = vendor.venue ? resolveTour(vendor.venue.tour, vendor.portfolio) : null;
 
-  // Category-specific key facts
   const fieldFacts = (categoryFields ?? []).map((def) => {
     const value = vendor.categoryValues[def.key];
     if (value === undefined || value === "" || value === false) return undefined;
@@ -117,424 +75,384 @@ export function VendorProfile({ vendor, similar, categoryFields }: Props) {
     return { label: def.label, value: display };
   });
 
-  const facts = [
-    ...(vendor.venue
-      ? [
-          { label: "Location", value: vendor.cityName },
-          { label: "Capacity", value: `${vendor.venue.capacity.min} to ${vendor.venue.capacity.max} guests` },
-          vendor.team ? { label: "Run by", value: vendor.team } : undefined,
-        ]
-      : [
-          { label: "Based in", value: vendor.cityName },
-          vendor.travels ? { label: "Travels", value: vendor.travels } : undefined,
-          vendor.team ? { label: "Team", value: vendor.team } : undefined,
-          vendor.yearsActive ? { label: "Years active", value: `${vendor.yearsActive} years` } : undefined,
-        ]),
-    vendor.styles.length > 0 ? { label: "Style", value: vendor.styles.join(", ") } : undefined,
-    ...fieldFacts,
-  ].filter((f): f is { label: string; value: string } => f !== undefined);
+  const trustItems: { value: string; label: string }[] = [
+    vendor.yearsActive ? { value: `${vendor.yearsActive} years`, label: "Shooting weddings" } : undefined,
+    vendor.citiesServed.length > 1
+      ? { value: `${vendor.citiesServed.length} cities`, label: "Cities served" }
+      : undefined,
+    startingPrice ? { value: startingPrice, label: "Starting investment" } : undefined,
+    vendor.travels ? { value: vendor.travels, label: "Travels" } : undefined,
+    vendor.team ? { value: vendor.team, label: "Team" } : undefined,
+    vendor.verified ? { value: "Wedoura Verified", label: "Identity and work checked" } : undefined,
+    ...fieldFacts
+      .filter((f): f is { label: string; value: string } => f !== undefined)
+      .slice(0, 2)
+      .map((f) => ({ value: f.value, label: f.label })),
+  ].filter((f): f is { value: string; label: string } => f !== undefined);
+
+  const aboutFacts: { value: string; label: string }[] = [
+    vendor.yearsActive ? { value: String(vendor.yearsActive), label: "years shooting weddings" } : undefined,
+    vendor.citiesServed.length > 0
+      ? { value: String(vendor.citiesServed.length), label: "cities covered" }
+      : undefined,
+  ].filter((f): f is { value: string; label: string } => f !== undefined);
 
   const alsoServes = vendor.citiesServed.filter((slug) => slug !== vendor.baseCity).map(cityLabel);
-  const avatar = vendor.avatar ?? vendor.cardPhotos[0];
   const chips = [...new Set([...vendor.services, ...vendor.styles])];
   const packageLabels = vendor.packages.map((p) => p.label);
-
-  // Subnav from the shared registry: only sections that have content.
-  const sections: SubnavSection[] = profileSubnav("vendor", vendor);
+  const sections = profileSubnav("vendor", vendor);
+  const mastLeft = [vendor.categoryName, vendor.cityName, vendor.travels].filter(Boolean);
 
   return (
-    <main className="pb-24 lg:pb-0">
-      {/* ── Cover ──────────────────────────────────────────────────────── */}
-      <section data-nav-dark className="relative -mt-nav bg-ink text-white">
-        <div className="relative z-10 border-b border-white/10">
-          <Container className="flex items-center justify-between gap-4 py-4 md:py-5">
-            <div className="min-w-0 flex-1">
-              <Breadcrumb
-                tone="white"
-                items={[
-                  { label: "Vendors", href: "/vendors" },
-                  { label: vendor.categoryName, href: `/vendors?category=${vendor.category}` },
-                  { label: vendor.name },
-                ]}
+    <main className="vp pb-24 lg:pb-0">
+      {/* Cover */}
+      <section className="vp-cover" aria-label="Cover">
+        <div className="vp-mast">
+          <div className="l">
+            {mastLeft.map((line) => (
+              <span key={line}>{line}</span>
+            ))}
+          </div>
+          <h1 className="n">{vendor.name}</h1>
+          <div className="r">
+            <a href="#inquire" className="vp-inquire">
+              Inquire <span aria-hidden="true">⟶</span>
+            </a>
+            <ShareProfileButton title={vendor.name} className="vp-share-btn" />
+          </div>
+        </div>
+        <p className="vp-mmeta">
+          {[vendor.categoryName, vendor.cityName, vendor.travels].filter(Boolean).join(" · ")}
+        </p>
+        <div className="vp-hero">
+          {vendor.cover && (
+            <div className="vp-hero-ph">
+              <Photo
+                photo={vendor.cover}
+                mode="cover"
+                sizes="100vw"
+                priority
+                quality={75}
+                objectPosition="50% 34%"
               />
             </div>
-            <ShareProfileButton
-              title={vendor.name}
-              className="tap shrink-0 inline-flex items-center gap-1.5 border border-white/30 px-4 py-2 text-white transition-chrome hover:border-white"
-            />
-          </Container>
-        </div>
-
-        <div className="relative flex h-[62svh] flex-col justify-end md:h-[75svh]">
-          {vendor.cover && (
-            <Photo photo={vendor.cover} sizes="100vw" mode="cover" priority quality={75} objectPosition="50% 45%" />
           )}
-          <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-ink/95 via-ink/40 to-ink/10" />
-
-          <Container className="relative pb-10 md:pb-14">
-            {avatar && (
-              <span className="relative mb-5 block size-18 overflow-hidden rounded-full border border-white/80 md:mb-6">
-                <Photo photo={avatar} mode="cover" sizes="72px" objectPosition="50% 30%" />
-              </span>
-            )}
-            <MaskedHeading as="h1" className="max-w-4xl font-serif text-hero" lines={[vendor.name]} />
-            {vendor.tagline && (
-              <p className="mt-3 max-w-xl text-lead text-white/85">{vendor.tagline}</p>
-            )}
-            <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-body-lg text-white/90">
-              <span>{vendor.categoryName}</span>
-              {vendor.verified && (
-                <span className="inline-flex items-center gap-1.5 border border-gold/70 px-2.5 py-1">
-                  <VerifiedMark size={14} />
-                  <span className="label text-white">Verified</span>
-                </span>
-              )}
-              <span aria-hidden="true" className="size-1 rounded-full bg-white/60" />
-              <span>{vendor.cityName}</span>
-              {startingPrice && (
-                <>
-                  <span aria-hidden="true" className="size-1 rounded-full bg-white/60" />
-                  <span>{startingPrice}</span>
-                </>
-              )}
-            </div>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <a
-                href="#inquire"
-                className="label tap inline-flex items-center gap-2 bg-white px-5 py-3 text-ink transition-chrome hover:bg-ivory"
-              >
-                Inquire ⟶
-              </a>
-              {whatsappHref && (
-                <a
-                  href={whatsappHref}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={`WhatsApp ${vendor.name}`}
-                  className="tap inline-flex items-center gap-2 border border-white/40 px-4 py-2.5 text-white transition-chrome hover:border-white"
-                >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M4 20l1.3-3.9A8 8 0 1112 20a8 8 0 01-4-1.1z" />
-                    <path d="M9 9.5c.3 1.6 1.9 3.6 3.9 4.4l1.2-1.1 1.9.9c-.2 1-.9 1.6-1.9 1.6-3.1 0-6.6-3.4-6.6-6.5 0-1 .7-1.7 1.6-1.9l.9 1.9z" />
-                  </svg>
-                  <span className="label">WhatsApp</span>
-                </a>
-              )}
-            </div>
-          </Container>
+          <div className="vp-hero-shade" aria-hidden="true" />
+          {vendor.tagline && (
+            <p className="vp-hero-cap">
+              {accentLast(vendor.tagline)}
+            </p>
+          )}
         </div>
       </section>
 
-      {/* ── Trust / at-a-glance strip ───────────────────────────────────── */}
-      {facts.length > 0 && (
-        <section aria-label="Key facts" className="border-b border-line bg-white">
-          <Container className="py-7 md:py-10">
-            <dl className="no-scrollbar -mx-gutter flex flex-nowrap items-start gap-0 overflow-x-auto px-gutter md:mx-0 md:justify-between md:gap-2 md:overflow-visible md:px-0">
-              {facts.map((fact) => (
-                <div
-                  key={fact.label}
-                  className="min-w-[8.75rem] max-w-[11rem] shrink-0 border-l border-line py-1 pr-4 pl-4 first:border-l-0 first:pl-0 md:min-w-0 md:max-w-none md:flex-1 md:px-5 md:first:pl-0 lg:px-6"
-                >
-                  <dt className="label whitespace-nowrap text-mute">{fact.label}</dt>
-                  <dd className="mt-1.5 font-serif text-lead leading-snug md:text-h3">{fact.value}</dd>
-                </div>
-              ))}
-            </dl>
-            {alsoServes.length > 0 && (
-              <p className="hairline mt-8 pt-5 text-small text-mute">Also serves {alsoServes.join(", ")}.</p>
-            )}
-          </Container>
+      {/* Trust / at a glance — only real listing fields */}
+      {trustItems.length > 0 && (
+        <section className="vp-trust" aria-label="At a glance">
+          {trustItems.map((item) => (
+            <div key={`${item.label}-${item.value}`}>
+              <b>{item.value}</b>
+              <span>{item.label}</span>
+            </div>
+          ))}
         </section>
       )}
 
-      {/* ── Chip subnav ────────────────────────────────────────────────── */}
-      <StickySubnav sections={sections} />
+      <ProfileChipNav sections={sections} />
 
-      {/* ── #inside: album cover carousel ──────────────────────────────── */}
+      {/* Inside the stories */}
       {vendor.albums.length > 0 && (
-        <Container className="py-section-sm">
+        <div className="vp-inside">
           <InsideStories albums={vendor.albums} />
-        </Container>
+        </div>
       )}
 
-      {/* ── Main content column ────────────────────────────────────────── */}
-      <Container>
-        {/* ── #portfolio ───────────────────────────────────────────────── */}
-        {vendor.portfolio.length > 0 && (
-          <section id="portfolio" aria-label="Portfolio" className="scroll-profile-anchor border-t border-line py-section-sm">
-            <Label className="mb-4">Portfolio</Label>
-            <MaskedHeading as="h2" className="font-serif text-h2" lines={["Frames we still think about"]} />
-            <p className="mt-3 max-w-prose text-mute">
-              Recent work in natural light — the same frames you will see on your day.
+      {/* Portfolio */}
+      {vendor.portfolio.length > 0 && (
+        <section className="vp-sec" id="portfolio" aria-label="Portfolio">
+          <div className="vp-hd">
+            <span className="vp-cap">Portfolio</span>
+            <h2>
+              Frames we still <em>think about</em>
+            </h2>
+            <p>
+              {vendor.yearsActive
+                ? `${vendor.yearsActive} years of weddings, and the frames we still think about.`
+                : "Recent work — the same frames you will see on your day."}
             </p>
-            <div className="mt-10">
-              <Reveal>
-                <PhotoGrid
-                  photos={vendor.portfolio}
-                  columns={3}
-                  initialCount={PORTFOLIO_INITIAL}
-                  sizes="(min-width: 64rem) 22vw, (min-width: 48rem) 33vw, 50vw"
-                />
-              </Reveal>
-            </div>
-          </section>
-        )}
+          </div>
+          <PortfolioCarousel photos={vendor.portfolio} />
+        </section>
+      )}
 
-        {/* ── #venue ───────────────────────────────────────────────────── */}
-        {vendor.venue && (
-          <section id="venue" aria-label="The venue" className="scroll-profile-anchor border-t border-line py-section-sm">
-            <MaskedHeading as="h2" className="font-serif text-h2" lines={["The venue"]} />
-            <div className={cn("mt-10 grid gap-10 md:gap-14", tour && vendor.cover && "md:grid-cols-[1fr_2fr]")}>
-              <div>
-                <Label>Capacity</Label>
-                <p className="mt-2 font-serif text-h3">
-                  {vendor.venue.capacity.min} to {vendor.venue.capacity.max} guests
-                </p>
-                {vendor.portfolio.length > 0 && (
-                  <div className="mt-8">
-                    <Label>Spaces</Label>
-                    <ul className="mt-4 grid grid-cols-2 gap-2">
-                      {vendor.venue.spaces.map((space, i) => (
-                        <li key={space} className="relative aspect-4/3">
-                          <PhotoTile
-                            photo={vendor.portfolio[i % vendor.portfolio.length]}
-                            title={space}
-                            sizes="(min-width: 48rem) 15vw, 50vw"
-                            titleClassName="text-lead p-4"
-                          />
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-              {tour && vendor.cover && (
-                <div>
-                  <Label>360° view</Label>
-                  <div className="mt-4">
-                    <VenueTour tour={tour} still={vendor.cover} venueName={vendor.name} />
-                  </div>
-                </div>
+      {/* Venue summary + 360 tour */}
+      {vendor.venue && (
+        <section className="vp-sec" id="venue" aria-label="The venue">
+          <div className="vp-hd">
+            <span className="vp-cap">The venue</span>
+            <h2>
+              Spaces and the <em>tour</em>
+            </h2>
+          </div>
+          <div className={cn("vp-venue", tour && vendor.cover && "has-tour")}>
+            <div>
+              <span className="vp-cap">Capacity</span>
+              <p className="mt-2 font-serif text-h3 text-ink">
+                {vendor.venue.capacity.min} to {vendor.venue.capacity.max} guests
+              </p>
+              {vendor.portfolio.length > 0 && vendor.venue.spaces.length > 0 && (
+                <ul className="vp-venue-spaces">
+                  {vendor.venue.spaces.map((space, i) => (
+                    <li key={space}>
+                      <PhotoTile
+                        photo={vendor.portfolio[i % vendor.portfolio.length]}
+                        title={space}
+                        sizes="(min-width: 48rem) 15vw, 50vw"
+                        titleClassName="text-lead p-4"
+                      />
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
-          </section>
-        )}
-
-        {/* ── #albums: Wedding stories ──────────────────────────────────── */}
-        {vendor.albums.length > 0 && (
-          <section id="albums" aria-label="Wedding stories" className="scroll-profile-anchor border-t border-line py-section-sm">
-            <Label className="mb-4">Stories</Label>
-            <MaskedHeading as="h2" className="font-serif text-h2" lines={["Wedding stories"]} />
-            <p className="mt-3 max-w-prose text-mute">Open a story to read it frame by frame.</p>
-            <div className="mt-10">
-              <AlbumList albums={vendor.albums} />
-            </div>
-          </section>
-        )}
-
-        {/* ── #kind-words ──────────────────────────────────────────────── */}
-        {((vendor.testimonials?.length ?? 0) > 0 || (vendor.press?.length ?? 0) > 0) && (
-          <KindWords
-            testimonials={vendor.testimonials ?? []}
-            press={vendor.press}
-          />
-        )}
-
-        {/* ── #about ───────────────────────────────────────────────────── */}
-        {vendor.about.length > 0 && (
-          <section id="about" aria-label="About" className="scroll-profile-anchor border-t border-line py-section-sm">
-            <div className="grid gap-10 md:grid-cols-[minmax(0,1fr)_minmax(14rem,18rem)] md:gap-14">
+            {tour && vendor.cover && (
               <div>
-                <Label className="mb-4">About the studio</Label>
-                <MaskedHeading as="h2" className="font-serif text-h2" lines={[`About ${vendor.name}`]} />
-                <div className="mt-6 flex max-w-prose flex-col gap-4">
-                  {vendor.about.map((paragraph) => (
-                    <Text key={paragraph.slice(0, 24)} tone="mute">
-                      {paragraph}
-                    </Text>
+                <span className="vp-cap">360° view</span>
+                <div className="mt-4">
+                  <VenueTour tour={tour} still={vendor.cover} venueName={vendor.name} />
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Wedding stories / albums */}
+      {vendor.albums.length > 0 && (
+        <section className="vp-sec alt" id="albums" aria-label="Wedding stories">
+          <div className="vp-hd">
+            <span className="vp-cap">Stories</span>
+            <h2>
+              Wedding <em>stories</em>
+            </h2>
+            <p>Open a story to read it frame by frame.</p>
+          </div>
+          <AlbumList albums={vendor.albums} />
+        </section>
+      )}
+
+      {/* Kind words — testimonials only, never verified review counts */}
+      {((vendor.testimonials?.length ?? 0) > 0 || (vendor.press?.length ?? 0) > 0) && (
+        <section className="vp-sec" id="kind-words" aria-label="Kind words">
+          <div className="vp-hd">
+            <span className="vp-cap">Kind words</span>
+            <h2>
+              What couples <em>say</em>
+            </h2>
+          </div>
+          {(vendor.testimonials?.length ?? 0) > 0 && (
+            <div className="vp-rev">
+              {vendor.testimonials!.map((t) => (
+                <figure key={`${t.couple}-${t.quote.slice(0, 24)}`}>
+                  <blockquote>“{t.quote}”</blockquote>
+                  <figcaption>
+                    {t.couple}
+                    {t.location && <span>{t.location}</span>}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          )}
+          {(vendor.press?.length ?? 0) > 0 && (
+            <ul className="vp-press" aria-label="As seen in">
+              {vendor.press!.map((name) => (
+                <li key={name}>{name}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {/* About */}
+      {vendor.about.length > 0 && (
+        <section className="vp-sec alt" id="about" aria-label="About">
+          <div className="vp-about">
+            {vendor.aboutPhoto && (
+              <div className="vp-about-ph">
+                <Photo photo={vendor.aboutPhoto} mode="cover" sizes="(min-width: 48rem) 40vw, 100vw" />
+              </div>
+            )}
+            <div>
+              <span className="vp-cap">About the studio</span>
+              <h2>{vendor.tagline ? accentLast(vendor.tagline) : <>About <em>{vendor.name}</em></>}</h2>
+              <div className="body">
+                {vendor.about.map((paragraph) => (
+                  <p key={paragraph.slice(0, 28)}>{paragraph}</p>
+                ))}
+              </div>
+              {aboutFacts.length > 0 && (
+                <div className="vp-facts">
+                  {aboutFacts.map((f) => (
+                    <div key={f.label}>
+                      <b>{f.value}</b>
+                      <span>{f.label}</span>
+                    </div>
                   ))}
                 </div>
-                {chips.length > 0 && (
-                  <ul aria-label="Services and styles" className="mt-8 flex flex-wrap gap-2">
-                    {chips.map((chip) => (
-                      <li key={chip} className="border border-line px-3.5 py-2 text-small text-ink">
-                        {chip}
-                      </li>
+              )}
+              {chips.length > 0 && (
+                <ul className="vp-chips" aria-label="Services and styles">
+                  {chips.map((chip) => (
+                    <li key={chip}>{chip}</li>
+                  ))}
+                </ul>
+              )}
+              {alsoServes.length > 0 && (
+                <p className="mt-6 text-small text-mute">Also serves {alsoServes.join(", ")}.</p>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Voices / interview */}
+      {vendor.interview && <InterviewBlock interview={vendor.interview} />}
+
+      {/* Founder */}
+      {vendor.founder && <FounderBand founder={vendor.founder} vendorName={vendor.name} />}
+
+      {/* Pricing */}
+      {vendor.packages.length > 0 && (
+        <section className="vp-sec alt" id="pricing" aria-label="Pricing">
+          <div className="vp-hd">
+            <span className="vp-cap">Pricing</span>
+            <h2>
+              Collections, priced <em>openly</em>
+            </h2>
+            <p>Starting prices, shown openly. Ask for a quote that fits your day.</p>
+          </div>
+          <div className="vp-pk">
+            {vendor.packages.map((pkg) => (
+              <article key={pkg.label} className={pkg.featured ? "best" : undefined}>
+                {pkg.featured && <span className="best-label">Most booked</span>}
+                <h3>{pkg.label}</h3>
+                <div className="pr">{formatPrice(pkg.priceINR, pkg.unit)}</div>
+                {pkg.note && <p className="note">{pkg.note}</p>}
+                {pkg.inclusions && pkg.inclusions.length > 0 && (
+                  <ul className="incs" aria-label={`What ${pkg.label} includes`}>
+                    {pkg.inclusions.map((item) => (
+                      <li key={item}>{item}</li>
                     ))}
                   </ul>
                 )}
-              </div>
-              {vendor.aboutPhoto && (
-                <ImageReveal delay={0.1}>
-                  <div className="relative overflow-hidden bg-ivory">
-                    <Photo photo={vendor.aboutPhoto} sizes="(min-width: 48rem) 18rem, 100vw" />
-                  </div>
-                </ImageReveal>
-              )}
-            </div>
-          </section>
-        )}
-
-        {/* ── #voices: Interview ───────────────────────────────────────── */}
-        {vendor.interview && <InterviewBlock interview={vendor.interview} />}
-      </Container>
-
-      {/* ── #founder: full-bleed strip ───────────────────────────────────── */}
-      {vendor.founder && <FounderBand founder={vendor.founder} vendorName={vendor.name} />}
-
-      <Container>
-        {/* ── #pricing ─────────────────────────────────────────────────── */}
-        {vendor.packages.length > 0 && (
-          <section id="pricing" aria-label="Pricing" className="scroll-profile-anchor border-t border-line py-section-sm">
-            <Label className="mb-4">Pricing</Label>
-            <MaskedHeading as="h2" className="font-serif text-h2" lines={["Collections, priced openly"]} />
-            <p className="mt-3 max-w-prose text-mute">
-              Starting prices, shown openly. Every collection includes a pre-wedding call and a private gallery.
-            </p>
-            <ul className="mt-10 grid gap-2 md:grid-cols-3">
-              {vendor.packages.map((pkg, i) => (
-                <Reveal
-                  as="li"
-                  key={pkg.label}
-                  delay={i * 0.08}
-                  className={cn(
-                    "flex flex-col border bg-white",
-                    pkg.featured ? "border-gold" : "border-line",
-                  )}
-                >
-                  {pkg.featured && (
-                    <div className="border-b border-gold bg-gold/10 px-6 py-2 md:px-7">
-                      <span className="label italic text-gold-deep">Most booked</span>
-                    </div>
-                  )}
-                  <div className="flex flex-1 flex-col p-6 md:p-7">
-                    <p className="font-serif text-h3">{pkg.label}</p>
-                    <p className="mt-3 font-serif text-[1.25rem] italic text-gold-deep">
-                      {formatPrice(pkg.priceINR, pkg.unit)}
-                    </p>
-                    {pkg.note && <p className="mt-2 text-small text-mute">{pkg.note}</p>}
-                    {pkg.inclusions && pkg.inclusions.length > 0 && (
-                      <ul
-                        aria-label={`What ${pkg.label} includes`}
-                        className="mt-6 flex flex-col gap-3 border-t border-line pt-6"
-                      >
-                        {pkg.inclusions.map((item) => (
-                          <li key={item} className="flex items-start gap-3 text-small text-ink">
-                            <InclusionMark />
-                            <span>{item}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    <div className="mt-8">
-                      <PackageBookButton
-                        vendorName={vendor.name}
-                        vendorSlug={vendor.slug}
-                        packageLabel={pkg.label}
-                        packageLabels={packageLabels}
-                      />
-                    </div>
-                  </div>
-                </Reveal>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {/* ── #films ───────────────────────────────────────────────────── */}
-        {films.length > 0 && (
-          <section id="films" aria-label="Films" className="scroll-profile-anchor border-t border-line py-section-sm">
-            <Label className="mb-4">Films</Label>
-            <MaskedHeading as="h2" className="font-serif text-h2" lines={["Wedding films"]} />
-            <p className="mt-3 max-w-prose text-mute">Made to be watched again and again.</p>
-            <div className="mt-10 grid gap-4 md:grid-cols-2">
-              {films.map((film) =>
-                film.youtubeUrl ? (
-                  <FilmYouTube
-                    key={film.id}
-                    film={film}
-                    sizes="(min-width: 64rem) 33vw, (min-width: 48rem) 50vw, 100vw"
+                <div className="book">
+                  <PackageBookButton
+                    vendorName={vendor.name}
+                    vendorSlug={vendor.slug}
+                    packageLabel={pkg.label}
+                    packageLabels={packageLabels}
                   />
-                ) : (
-                  <FilmPreview
-                    key={film.id}
-                    film={film}
-                    sizes="(min-width: 64rem) 33vw, (min-width: 48rem) 50vw, 100vw"
-                  />
-                ),
-              )}
-            </div>
-          </section>
-        )}
-
-        {/* ── #faq ─────────────────────────────────────────────────────── */}
-        {vendor.faqs.length > 0 && (
-          <section id="faq" aria-label="Frequently asked questions" className="scroll-profile-anchor border-t border-line py-section-sm">
-            <Label className="mb-4">Good to know</Label>
-            <MaskedHeading as="h2" className="font-serif text-h2" lines={["Questions, answered"]} />
-            <div className="mt-10">
-              <Accordion items={vendor.faqs} />
-            </div>
-          </section>
-        )}
-      </Container>
-
-      {/* ── #inquire: full-width check availability section ──────────────── */}
-      <section id="inquire" aria-label="Check availability" className="scroll-profile-anchor border-t border-line">
-        <div className="grid md:grid-cols-[1fr_1fr] lg:grid-cols-[2fr_3fr]">
-          {vendor.cover && (
-            <div className="relative hidden min-h-[30rem] md:block">
-              <Photo photo={vendor.cover} mode="cover" sizes="(min-width: 48rem) 40vw, 0vw" quality={60} />
-            </div>
-          )}
-          <div className="bg-parchment px-6 py-12 md:px-10 md:py-14 lg:px-16">
-            <Label className="mb-4">Check availability</Label>
-            <h2 className="font-serif text-[clamp(2.375rem,4.2vw,3.875rem)] leading-[1.04] text-ink">
-              Tell us your <em>date</em>
-            </h2>
-            <p className="mt-4 mb-8 max-w-[32em] text-mute">
-              Free to ask, with no obligation. Replies usually within a day.
-            </p>
-            <div className="flex items-center gap-3 mb-8">
-              <SaveButton slug={vendor.slug} name={vendor.name} tone="ink" withLabel className="border border-line px-4 py-3 hover:border-ink" />
-              {whatsappHref && (
-                <a
-                  href={whatsappHref}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={`WhatsApp ${vendor.name}`}
-                  className="tap inline-flex items-center gap-2 border border-line px-4 py-3 text-ink transition-chrome hover:border-ink"
-                >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M4 20l1.3-3.9A8 8 0 1112 20a8 8 0 01-4-1.1z" />
-                    <path d="M9 9.5c.3 1.6 1.9 3.6 3.9 4.4l1.2-1.1 1.9.9c-.2 1-.9 1.6-1.9 1.6-3.1 0-6.6-3.4-6.6-6.5 0-1 .7-1.7 1.6-1.9l.9 1.9z" />
-                  </svg>
-                  <span className="label">WhatsApp</span>
-                </a>
-              )}
-            </div>
-            <InquiryForm
-              vendorName={vendor.name}
-              vendorSlug={vendor.slug}
-              packageLabels={vendor.packages.length > 0 ? packageLabels : undefined}
-            />
+                </div>
+              </article>
+            ))}
           </div>
+        </section>
+      )}
+
+      {/* Films */}
+      {films.length > 0 && (
+        <section className="vp-sec" id="films" aria-label="Films">
+          <div className="vp-hd">
+            <span className="vp-cap">Films</span>
+            <h2>
+              All <em>films</em>
+            </h2>
+            <p>Wedding films, made to be watched again and again.</p>
+          </div>
+          <div className="mt-10 grid gap-4 md:grid-cols-2 max-w-[1440px] mx-auto">
+            {films.map((film) =>
+              film.youtubeUrl ? (
+                <FilmYouTube
+                  key={film.id}
+                  film={film}
+                  sizes="(min-width: 64rem) 33vw, (min-width: 48rem) 50vw, 100vw"
+                />
+              ) : (
+                <FilmPreview
+                  key={film.id}
+                  film={film}
+                  sizes="(min-width: 64rem) 33vw, (min-width: 48rem) 50vw, 100vw"
+                />
+              ),
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* FAQ */}
+      {vendor.faqs.length > 0 && (
+        <section className="vp-sec alt" id="faq" aria-label="Frequently asked questions">
+          <div className="vp-hd">
+            <span className="vp-cap">Good to know</span>
+            <h2>
+              Questions, <em>answered</em>
+            </h2>
+          </div>
+          <div className="vp-faq">
+            <Accordion items={vendor.faqs} />
+          </div>
+        </section>
+      )}
+
+      {/* Inquire */}
+      <section className="vp-inq" id="inquire" aria-label="Check availability">
+        {vendor.cover && (
+          <div className="vp-inq-ph hidden md:block">
+            <Photo photo={vendor.cover} mode="cover" sizes="(min-width: 48rem) 50vw, 0vw" quality={60} />
+          </div>
+        )}
+        <div className="vp-inq-fm">
+          <span className="vp-cap">Check availability</span>
+          <h2>
+            Tell us your <em>date</em>
+          </h2>
+          <p className="sub">Free to ask, with no obligation. Replies usually within a day.</p>
+          <div className="vp-inq-actions">
+            <SaveButton
+              slug={vendor.slug}
+              name={vendor.name}
+              tone="ink"
+              withLabel
+              className="border border-line px-4 py-3 hover:border-ink"
+            />
+            {whatsappHref && (
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`WhatsApp ${vendor.name}`}
+                className="tap label inline-flex items-center gap-2 border border-line px-4 py-3 text-ink transition-chrome hover:border-ink"
+              >
+                WhatsApp
+              </a>
+            )}
+          </div>
+          <InquiryForm
+            vendorName={vendor.name}
+            vendorSlug={vendor.slug}
+            packageLabels={vendor.packages.length > 0 ? packageLabels : undefined}
+          />
         </div>
       </section>
 
-      {/* ── Similar vendors rail ──────────────────────────────────────────── */}
       {similar.length > 0 && (
-        <section aria-label="Similar vendors" className="border-t border-line py-section-sm">
-          <Container>
-            <MaskedHeading as="h2" className="font-serif text-h2" lines={["You might also like"]} />
-            <div className="mt-8">
-              <Rail label="Similar vendors" itemClassName="w-3/4 sm:w-2/5 xl:w-[23%]">
-                {similar.map((v) => (
-                  <VendorCard key={v.slug} vendor={v} sizes="(min-width: 48rem) 24vw, 72vw" />
-                ))}
-              </Rail>
-            </div>
-          </Container>
+        <section className="vp-similar" aria-label="Similar vendors">
+          <h2>You might also like</h2>
+          <Rail label="Similar vendors" itemClassName="w-3/4 sm:w-2/5 xl:w-[23%]">
+            {similar.map((v) => (
+              <VendorCard key={v.slug} vendor={v} sizes="(min-width: 48rem) 24vw, 72vw" />
+            ))}
+          </Rail>
         </section>
       )}
 
@@ -542,7 +460,7 @@ export function VendorProfile({ vendor, similar, categoryFields }: Props) {
         slug={vendor.slug}
         name={vendor.name}
         startingPrice={startingPrice}
-        whatsapp={vendor.contact.whatsapp}
+        whatsapp={whatsapp}
         inquireHref="#inquire"
       />
     </main>

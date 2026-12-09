@@ -3,11 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import "@/styles/honeymoon.css";
 import { ItineraryAccordion } from "@/components/honeymoon/ItineraryAccordion";
+import { PackageActionBar } from "@/components/honeymoon/PackageActionBar";
 import { PackageBooking } from "@/components/honeymoon/PackageBooking";
 import { packageFromPrice } from "@/components/honeymoon/PackageRow";
+import { PackageSnav } from "@/components/honeymoon/PackageSnav";
 import { Photo } from "@/components/media/Photo";
 import { PhotoGrid } from "@/components/media/PhotoGrid";
-import { StickySubnav, type SubnavSection } from "@/components/profile/StickySubnav";
+import type { SubnavSection } from "@/components/profile/StickySubnav";
 import { Accordion } from "@/components/ui/Accordion";
 import type { Experience } from "@/data/types";
 import { getExperience, getHoneymoonPackage, getPhoto, getVendor, listHoneymoonPackages } from "@/lib/api";
@@ -31,6 +33,18 @@ export async function generateMetadata({ params }: PageProps<"/honeymoon/package
   });
 }
 
+function accentTitle(text: string, accent?: string) {
+  if (!accent || !text.includes(accent)) return text;
+  const i = text.lastIndexOf(accent);
+  return (
+    <>
+      {text.slice(0, i)}
+      <em>{accent}</em>
+      {text.slice(i + accent.length)}
+    </>
+  );
+}
+
 export default async function HoneymoonPackagePage({ params }: PageProps<"/honeymoon/packages/[slug]">) {
   const { slug } = await params;
   const pkg = await getHoneymoonPackage(slug);
@@ -41,31 +55,32 @@ export default async function HoneymoonPackagePage({ params }: PageProps<"/honey
     Promise.all((pkg.momentSlugs ?? []).map((s) => getExperience(s))).then(
       (list) => list.filter(Boolean) as Experience[],
     ),
-    Promise.all(
-      (pkg.stays ?? []).map(async (s) => (s.photoId ? await getPhoto(s.photoId) : undefined)),
-    ),
+    Promise.all((pkg.stays ?? []).map(async (s) => (s.photoId ? await getPhoto(s.photoId) : undefined))),
   ]);
 
   const from = packageFromPrice(pkg);
   const sections: SubnavSection[] = [
-    { id: "overview", label: "Overview" },
-    pkg.itinerary.length > 0 && { id: "days", label: "Day by day" },
+    Boolean(pkg.overview?.length || pkg.glance?.length) && { id: "overview", label: "Overview" },
+    pkg.itinerary.length > 0 && { id: "days", label: "Itinerary" },
     pkg.stays && pkg.stays.length > 0 && { id: "stays", label: "Stays" },
+    (pkg.inclusions.length > 0 || pkg.exclusions.length > 0) && { id: "included", label: "Included" },
     moments.length > 0 && { id: "moments", label: "Moments" },
     pkg.collections.length > 0 && { id: "prices", label: "Prices" },
     pkg.gallery && pkg.gallery.length > 0 && { id: "gallery", label: "Gallery" },
-    { id: "enquire", label: "Request to book" },
+    pkg.goodToKnow.length > 0 && { id: "know", label: "Good to know" },
+    pkg.faqs && pkg.faqs.length > 0 && { id: "faq", label: "FAQ" },
+    { id: "enquire", label: "Request" },
   ].filter(Boolean) as SubnavSection[];
 
   return (
     <main className="hm hm-package pb-section-sm">
       <div className="hhero">
-        <Photo photo={pkg.cover} mode="cover" sizes="100vw" priority />
+        <Photo photo={pkg.cover} mode="cover" sizes="100vw" priority objectPosition="50% 55%" />
       </div>
 
       <header className="hname">
         <span className="cap gold">{pkg.heroEyebrow ?? `Honeymoon package · ${pkg.destination}`}</span>
-        <h1>{pkg.name}</h1>
+        <h1>{accentTitle(pkg.name, pkg.titleAccent)}</h1>
         <p className="lead">{pkg.summary}</p>
         <div className="hfacts">
           <span>
@@ -89,50 +104,75 @@ export default async function HoneymoonPackagePage({ params }: PageProps<"/honey
           <a className="btn" href="#enquire">
             Request to book
           </a>
-          <a className="lnk" href="#days">
-            See the days
-          </a>
+          {pkg.itinerary.length > 0 && (
+            <a className="lnk" href="#days">
+              See the itinerary
+            </a>
+          )}
+          {pkg.collections.length > 1 && (
+            <a className="lnk" href="#prices">
+              Compare collections
+            </a>
+          )}
+          <Link className="lnk" href="/honeymoon/packages">
+            All packages
+          </Link>
         </div>
       </header>
 
-      <StickySubnav sections={sections} />
+      <PackageSnav sections={sections} />
 
-      {/* Overview */}
       {Boolean(pkg.overview?.length || pkg.glance?.length) && (
-        <section className="sec ov" id="overview">
-          <div>
-            <span className="cap gold">The trip</span>
-            {pkg.overviewHeadline && <h2>{pkg.overviewHeadline}</h2>}
-            <div className="body">
-              {pkg.overview?.map((p) => (
-                <p key={p.slice(0, 32)}>{p}</p>
+        <section className="sec" id="overview">
+          <div className="ov">
+            <div>
+              <span className="cap gold">The trip</span>
+              {pkg.overviewHeadline && <h2>{accentTitle(pkg.overviewHeadline, pkg.overviewAccent)}</h2>}
+              <div className="body">
+                {pkg.overview?.map((p) => (
+                  <p key={p.slice(0, 40)}>{p}</p>
+                ))}
+              </div>
+            </div>
+            {pkg.glance && pkg.glance.length > 0 && (
+              <dl className="glance">
+                {pkg.glance.map((g) => (
+                  <div key={g.label}>
+                    <dt>{g.label}</dt>
+                    <dd>{g.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </div>
+        </section>
+      )}
+
+      {pkg.routeStops && pkg.routeStops.length > 0 ? (
+        <section className="sec" style={{ paddingTop: "clamp(80px, 8vw, 120px)" }} aria-label="Route">
+          <div className="route">
+            <div className="rline">
+              {pkg.routeStops.map((stop) => (
+                <div key={`${stop.label}-${stop.title}`} className={`rstop${stop.big ? " big" : ""}${stop.end ? " end" : ""}`}>
+                  <span className="cap">{stop.label}</span>
+                  <b>{stop.title}</b>
+                  <p>{stop.text}</p>
+                </div>
               ))}
             </div>
           </div>
-          {pkg.glance && pkg.glance.length > 0 && (
-            <dl className="glance">
-              {pkg.glance.map((g) => (
-                <div key={g.label}>
-                  <dt>{g.label}</dt>
-                  <dd>{g.value}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
         </section>
-      )}
-
-      {/* Route */}
-      {pkg.routeLabel && (
-        <section className="sec route" aria-label="Route">
-          <div className="rbar">
-            <span className="cap">The route</span>
-            <p>{pkg.routeLabel}</p>
+      ) : pkg.routeLabel ? (
+        <section className="sec" aria-label="Route">
+          <div className="route">
+            <div className="rbar">
+              <span className="cap">The route</span>
+              <p>{pkg.routeLabel}</p>
+            </div>
           </div>
         </section>
-      )}
+      ) : null}
 
-      {/* Day by day */}
       {pkg.itinerary.length > 0 && (
         <section className="sec" id="days">
           <div className="hd">
@@ -141,20 +181,35 @@ export default async function HoneymoonPackagePage({ params }: PageProps<"/honey
               <h2>
                 How the days <em>unfold</em>
               </h2>
+              <p>A plan to start from. Move days around, add a night, or leave a day empty — your planner will shape it with you.</p>
             </div>
+            <a className="lnk" href="#enquire">
+              Request this plan
+            </a>
           </div>
           <ItineraryAccordion days={pkg.itinerary} />
         </section>
       )}
 
-      {/* Stays */}
+      {pkg.quote && (
+        <section className="quote" aria-label="Quote">
+          <p>{accentTitle(pkg.quote, pkg.quoteAccent)}</p>
+        </section>
+      )}
+
       {pkg.stays && pkg.stays.length > 0 && (
         <section className="sec" id="stays">
           <div className="hd">
             <div>
               <span className="cap gold">Where you sleep</span>
               <h2>
-                The <em>stays</em>
+                {pkg.staysHeadline ? (
+                  accentTitle(pkg.staysHeadline, pkg.staysAccent)
+                ) : (
+                  <>
+                    The <em>stays</em>
+                  </>
+                )}
               </h2>
             </div>
           </div>
@@ -190,48 +245,63 @@ export default async function HoneymoonPackagePage({ params }: PageProps<"/honey
         </section>
       )}
 
-      {/* Included / not included */}
       {(pkg.inclusions.length > 0 || pkg.exclusions.length > 0) && (
-        <section className="sec incl" aria-label="What is included">
-          {pkg.inclusions.length > 0 && (
+        <section className="sec" id="included" aria-label="What is included">
+          <div className="hd">
             <div>
-              <h3>Included</h3>
-              <ul>
-                {pkg.inclusions.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
+              <span className="cap gold">The fine print, made simple</span>
+              <h2>
+                What’s <em>included</em>
+              </h2>
             </div>
-          )}
-          {pkg.exclusions.length > 0 && (
-            <div className="no">
-              <h3>Not included</h3>
-              <ul>
-                {pkg.exclusions.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            </div>
-          )}
+          </div>
+          <div className="incl">
+            {pkg.inclusions.length > 0 && (
+              <div>
+                <h3>Included</h3>
+                <ul>
+                  {pkg.inclusions.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {pkg.exclusions.length > 0 && (
+              <div className="no">
+                <h3>Not included</h3>
+                <ul>
+                  {pkg.exclusions.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
         </section>
       )}
 
-      {/* Moments + (prices, gallery, know, faq) + request to book */}
       <PackageBooking pkg={pkg} moments={moments}>
         {pkg.collections.length > 0 && (
           <section className="sec" id="prices">
             <div className="hd">
               <div>
-                <span className="cap gold">Three ways to take it</span>
+                <span className="cap gold">
+                  {pkg.collections.length > 1 ? "Three ways to take it" : "How to take it"}
+                </span>
                 <h2>
                   The <em>collections</em>
                 </h2>
+                {pkg.collections.length > 1 ? (
+                  <p>The same days in every collection. What changes is the hotels and the extras that come with them.</p>
+                ) : null}
               </div>
             </div>
             <div className="tiers">
               {pkg.collections.map((c) => (
                 <article className="tier" key={c.name}>
-                  <span className="cap gold">{pkg.nights} nights</span>
+                  <span className="cap gold">
+                    {pkg.nights} nights
+                  </span>
                   <h3>{c.name}</h3>
                   {c.pricePerCoupleINR !== undefined && (
                     <p className="tp">
@@ -267,7 +337,7 @@ export default async function HoneymoonPackagePage({ params }: PageProps<"/honey
         )}
 
         {pkg.goodToKnow.length > 0 && (
-          <section className="sec know" aria-label="Good to know">
+          <section className="sec" id="know" aria-label="Good to know">
             <div className="hd">
               <div>
                 <span className="cap gold">Before you book</span>
@@ -276,7 +346,7 @@ export default async function HoneymoonPackagePage({ params }: PageProps<"/honey
                 </h2>
               </div>
             </div>
-            <ul>
+            <ul className="knowlist">
               {pkg.goodToKnow.map((item) => (
                 <li key={item}>{item}</li>
               ))}
@@ -285,7 +355,7 @@ export default async function HoneymoonPackagePage({ params }: PageProps<"/honey
         )}
 
         {pkg.faqs && pkg.faqs.length > 0 && (
-          <section className="sec itin" aria-label="Questions">
+          <section className="sec" id="faq" aria-label="Questions">
             <div className="hd">
               <div>
                 <span className="cap gold">Questions</span>
@@ -294,10 +364,14 @@ export default async function HoneymoonPackagePage({ params }: PageProps<"/honey
                 </h2>
               </div>
             </div>
-            <Accordion items={pkg.faqs} />
+            <div className="faqwrap">
+              <Accordion items={pkg.faqs} />
+            </div>
           </section>
         )}
       </PackageBooking>
+
+      <PackageActionBar name={pkg.name} fromPrice={from} />
     </main>
   );
 }

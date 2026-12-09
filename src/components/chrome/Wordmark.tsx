@@ -16,12 +16,13 @@ type Props = {
 export function Wordmark({ size = "nav", className }: Props) {
   // In the navbar the mark is centred from md up, where the trailing
   // letter-spacing needs balancing with an equal text-indent.
+  /* Home HTML uses Bodoni Moda ~38px / 0.42em tracking for the mark. */
   const sizeClass =
     size === "nav"
-      ? "text-[1.5rem] text-gold-deep indent-[0.34em] tracking-[0.34em] lg:text-[1.875rem] lg:indent-[0.36em] lg:tracking-[0.36em] xl:text-[2.375rem] xl:indent-(--tracking-wordmark) xl:tracking-wordmark"
+      ? "text-[1.5rem] text-gold-deep indent-[0.34em] tracking-[0.34em] lg:text-[2rem] lg:indent-[0.38em] lg:tracking-[0.38em] xl:text-[2.375rem] xl:indent-[0.42em] xl:tracking-[0.42em]"
       : size === "menu"
         ? "text-[1.5rem] text-gold-deep indent-[0.34em] tracking-[0.34em]"
-        : "text-[2rem] text-gold-deep indent-(--tracking-wordmark)";
+        : "text-[2rem] text-gold-deep indent-[0.42em] tracking-[0.42em]";
 
   return (
     <Link href="/" aria-label="Wedoura, home" className={cn("inline-flex tap items-center", className)}>

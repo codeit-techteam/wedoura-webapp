@@ -36,6 +36,66 @@ Update this file at the end of every session. Build order follows `docs/referenc
 
 ## Session log
 
+### 2026-12-09 · Homepage hero match to client HTML
+
+- Hero drifted from the extracted home reference: photo had side margins, first screen used a capped `min-height`, no settle zoom.
+- Ported `.first` / `.hero` / `.heroimg` / `.below` into `src/styles/home-hero.css`: fixed `calc(100svh - 112px)` first screen, full-bleed photo (`margin: 0`), −46px search overlap, settle animation, mobile 4:5.
+- Kept “Hand-picked vendors” (not “Verified reviews”) per BUILD-PLAN.
+- Lint, typecheck, tests and build pass.
+
+### 2026-12-09 · Vendor profile right-side gap
+
+- Cause: trust cells were `flex: 0 0 12.5rem` × 8 (= 1600px). Flex ancestors default to `min-width: auto`, so the strip widened `<html>` past the viewport and left a cream gap on the right (Inquire looked inset / clipped).
+- Fix: trust cells `flex: 1 0 9rem` (fill on desktop, scroll only when needed); `contain: inline-size` + `min-width: 0` on `.vp` / site flex shells; mast grid restored to client HTML `1fr auto 1fr` with Inquire `justify-self: end`.
+- Lint, typecheck, tests and build pass.
+
+### 2026-12-09 · Vendor profile mast / trust / chipnav spacing
+
+- Inquire + Share no longer crushed by the wide title: mast sides are absolutely positioned; Inquire stays one italic line; Share is icon + label in a row.
+- Trust strip scrolls horizontally with wider cells instead of packing eight columns.
+- Chip nav gap and padding increased so section labels are not jammed together.
+- Lint, typecheck and vendor-profile tests pass.
+
+### 2026-12-09 · Real wedding story match to Joanna & Matt HTML
+
+- Confirmed reference is `docs/reference/client-v2/real-wedding.html` (same bytes as the Downloads Joanna-and-Matt file).
+- `/real-weddings/goa-beach-wedding`: ivory title + full-viewport hero photo (object-position from reference), credit strip, chapter spy nav, intro + glance, Roman chapters with pair/mosaic/petals layouts, pull quote with gold *emphasis*, palette note, details panel (intro only in the facts column), night video clips, credits, get-the-look, all-photographs film strip + lightbox, submit CTA.
+- Data: hero/credit/look focal points, palette blurb, get-the-look links to bridal-wear / groom-wear.
+- Lint, typecheck, tests and build pass.
+
+### 2026-12-09 · Vendor profile redesign (Wedding Bells HTML)
+
+- Re-extracted `docs/reference/client-v2/vendor-profile.html`.
+- `/vendors/[slug]`: mast + hero cover, trust strip from real listing fields only (no invented ratings / write-a-review), ivory chip nav, portfolio carousel, stories, kind words, about, voices, founder, pricing, films, FAQ, inquire.
+- All sections still driven by `VendorDetail` / portal data; empty sections hide.
+- 360°: portfolio photos marked `equirectangular` in Photos & videos open in PhotoViewer → PhotoSphere (auto-rotate, zoom, fullscreen). Venue tours still use `VenueTour` / `PanoViewer`.
+- No new portal fields required — existing studio screens already cover the content.
+- Lint, typecheck and build pass.
+
+### 2026-12-09 · Honeymoon package detail UI
+
+- Re-extracted `docs/reference/client-v2/honeymoon-package.html` (Bali package) for layout truth.
+- Package page: full-viewport hero, ivory sticky `.snav`, route timeline, quote, included header, FAQ wrap, mobile request bar.
+- Kept “Request to book” (no payment). Enriched Rajasthan / Bali sample content so sparse packages don’t look broken.
+- Lint, typecheck and build pass.
+
+### 2026-12-09 · Honeymoon landing match to client HTML
+
+- Re-extracted `docs/reference/client-v2/honeymoon.html` from the client’s latest Honeymoon final file.
+- **Hero:** “Quiet escapes, planned by people who care”; first-screen flex photo from `/ref/honeymoon`; search + trust row.
+- **Sections copy/layout:** moods, hotels, film, statement, packages, moments, three easy steps, destinations, free planning form, join band — aligned to the HTML wording and images.
+- No invented “verified” claims; trust line uses “Trusted travel agencies”.
+- Lint, typecheck and build pass.
+
+### 2026-12-09 · Homepage visual match to client HTML
+
+- Re-extracted `docs/reference/client-v2/home.html` from the client’s latest Homepagefinal file (no top banner strip).
+- **Hero:** centred eyebrow + headline, first-screen flex photo (`/ref/home/image-12.webp`), search overlapping the image.
+- **Nav:** Find vendors · How it works · Soulmates · Honeymoon | Real weddings · Journal | Free planning help. List your business stays in mobile/footer.
+- **Real weddings:** larger 4:5 cards + six-up strip using the HTML image set; Bodoni/EB Garamond sizing closer to the reference.
+- **Planning help:** full-bleed split with henna image; underline-only form fields matching the HTML.
+- Lint, typecheck and build pass.
+
 ### 2026-11-26 · Soulmates member area
 
 Done:

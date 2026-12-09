@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRef } from "react";
-import { NAV_LINKS, NAV_LIST } from "@/components/chrome/nav";
+import { NAV_CTA, NAV_LINKS, NAV_LIST } from "@/components/chrome/nav";
 import { Wordmark } from "@/components/chrome/Wordmark";
 import { useCoupleAccount } from "@/lib/couple-auth";
 import { useFocusTrap } from "@/lib/focus-trap";
@@ -24,7 +24,9 @@ export function MobileMenu({ open, onClose }: Props) {
 
   if (!open) return null;
 
-  const links = NAV_LINKS.filter((item) => item.href !== NAV_LIST.href && item.href !== "/contact");
+  const links = NAV_LINKS.filter(
+    (item) => item.href !== NAV_LIST.href && item.href !== NAV_CTA.href,
+  );
 
   return (
     <div
@@ -87,11 +89,11 @@ export function MobileMenu({ open, onClose }: Props) {
           </Link>
         ) : null}
         <Link
-          href="/contact"
+          href={NAV_CTA.href}
           onClick={onClose}
           className="inline-flex min-h-12 w-full items-center justify-center bg-ink px-6 font-sans text-button font-medium tracking-button text-ivory uppercase"
         >
-          Contact us
+          {NAV_CTA.label}
         </Link>
         <Link
           href={NAV_LIST.href}

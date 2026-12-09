@@ -96,6 +96,10 @@
   padding: 0;
 }
 
+.rw-hero-img img {
+  object-position: 42% 78%;
+}
+
 /* ---------- facts strip ---------- */
 .rw-facts {
   display: grid;
@@ -344,6 +348,12 @@
   margin: 0 auto;
   font: 400 clamp(38px, 5.4vw, 84px) / 1.08 var(--rw-serif);
   letter-spacing: -0.005em;
+}
+
+.rw-pull em {
+  font-style: italic;
+  font-weight: 400;
+  color: var(--rw-gold);
 }
 
 /* ---------- palette ---------- */
@@ -718,6 +728,10 @@
     height: auto;
     aspect-ratio: 3/4;
     min-height: 0;
+  }
+
+  .rw-hero-img img {
+    object-position: 30% 85%;
   }
 
   .rw-facts {
