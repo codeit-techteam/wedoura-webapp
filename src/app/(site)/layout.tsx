@@ -6,8 +6,8 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
   return (
     <>
       <SiteHeader />
-      <div className="flex flex-1 flex-col">
-        <div className="flex flex-1 flex-col">{children}</div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col">{children}</div>
         <SiteFooter />
       </div>
     </>

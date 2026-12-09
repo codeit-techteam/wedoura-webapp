@@ -656,6 +656,8 @@ export interface StoryFigure {
   caption?: string;
   /** Reference aspect classes: 3/2, 4/5, 2/3. Absent = intrinsic. */
   aspect?: "3/2" | "4/5" | "2/3";
+  /** Cover focal point, e.g. "50% 60%". */
+  objectPosition?: string;
 }
 
 /** How figures are grouped into a gallery row. */
@@ -690,6 +692,9 @@ export interface VendorCredit {
   name: string;
   /** When set, credit links to a venue profile instead of /vendors. */
   venueSlug?: string;
+  /** Optional cover for the credit card; otherwise a story photograph is used. */
+  photo?: Photo;
+  objectPosition?: string;
 }
 
 export interface RealWedding {
@@ -713,11 +718,13 @@ export interface RealWedding {
   palette?: { name: string; hex: string; note?: string }[];
   details?: { label: string; value: string }[];
   /** Links into filtered vendor lists ("Get the look"). */
-  getTheLook?: { label: string; href: string; note?: string }[];
+  getTheLook?: { label: string; href: string; note?: string; photo?: Photo; objectPosition?: string }[];
   /** Hero eyebrow, e.g. "Real Wedding · The Courtyard House". */
   heroEyebrow?: string;
   /** Line under the couple names. */
   heroSubtitle?: string;
+  /** Cover focal point for the hero photograph. */
+  heroObjectPosition?: string;
   /** Intro headline above the story body. */
   storyHeadline?: string;
   /** Opening paragraphs before chapter I. */
@@ -728,6 +735,8 @@ export interface RealWedding {
   glance?: { label: string; value: string; href?: string }[];
   /** Short clips for "The Night" chapter. */
   nightClips?: StoryNightClip[];
+  /** Blurb beside the palette swatches; falls back to editorNote. */
+  paletteNote?: string;
 }
 
 export interface BlogPost {
@@ -890,6 +899,17 @@ export interface PackageStayHighlight {
   staySlug?: string;
 }
 
+/** One stop on the package route strip (Denpasar → Ubud → …). */
+export interface PackageRouteStop {
+  label: string;
+  title: string;
+  text: string;
+  /** Wider column for a multi-night stay. */
+  big?: boolean;
+  /** Right-aligned end stop (usually “Home”). */
+  end?: boolean;
+}
+
 export interface HoneymoonPackage {
   slug: string;
   name: string;
@@ -901,15 +921,26 @@ export interface HoneymoonPackage {
   summary: string;
   /** Hero eyebrow, e.g. "Honeymoon package · Bali, Indonesia". */
   heroEyebrow?: string;
+  /** Word(s) after the comma italicised in the h1, e.g. "slowly". */
+  titleAccent?: string;
   overviewHeadline?: string;
+  /** Optional italic accent word inside overviewHeadline. */
+  overviewAccent?: string;
   overview?: string[];
   glance?: { label: string; value: string }[];
   routeLabel?: string;
+  routeStops?: PackageRouteStop[];
+  /** Pull-quote between itinerary and stays. */
+  quote?: string;
+  /** Italic word inside quote. */
+  quoteAccent?: string;
   collections: TravelCollection[];
   inclusions: string[];
   exclusions: string[];
   itinerary: ItineraryDay[];
   stays?: PackageStayHighlight[];
+  staysHeadline?: string;
+  staysAccent?: string;
   /** Experience slugs shown as "moments". */
   momentSlugs?: string[];
   goodToKnow: string[];

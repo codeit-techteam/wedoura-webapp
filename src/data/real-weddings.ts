@@ -104,6 +104,7 @@ const sampleWeddings: RealWedding[] = [
     featured: true,
     heroEyebrow: "Real Wedding · The Courtyard House",
     heroSubtitle: "Vows at the edge of the sea",
+    heroObjectPosition: "42% 78%",
     storyHeadline: "Some venues need dressing. This one only needed framing.",
     intro: [
       "At The Courtyard House, Mira and Sahil chose a deck of weathered timber that runs right to the edge of the rock, where the land drops away and the sea takes over the view. The guests sat facing the water; the couple stood with their backs to it.",
@@ -114,7 +115,7 @@ const sampleWeddings: RealWedding[] = [
       { label: "Venue", value: "The Courtyard House" },
       { label: "Photography", value: "Aperture & Marigold" },
       { label: "Florals", value: "Petal & Thread" },
-      { label: "Makeup", value: "Mehr Studio" },
+      { label: "Gown", value: "Cape-sleeve tulle" },
     ],
     glance: [
       { label: "Couple", value: "Mira & Sahil" },
@@ -123,7 +124,7 @@ const sampleWeddings: RealWedding[] = [
       { label: "Palette", value: "Emerald, orchid, heliconia, sea glass" },
       { label: "Photography", value: "Aperture & Marigold", href: "/vendors/aperture-marigold" },
     ],
-    pullQuote: "Nothing in front of them but open sky and water.",
+    pullQuote: "Nothing in front of them but *open sky* and water.",
     chapters: [
       {
         numeral: "I",
@@ -132,7 +133,7 @@ const sampleWeddings: RealWedding[] = [
         text: [],
         photos: [rw.chairs, rw.aerial],
         figures: [
-          { photo: rw.chairs, caption: "Before the guests", aspect: "3/2" },
+          { photo: rw.chairs, caption: "Before the guests", aspect: "3/2", objectPosition: "50% 60%" },
           { photo: rw.aerial, caption: "From above", aspect: "3/2" },
         ],
         rows: ["single", "single"],
@@ -144,7 +145,7 @@ const sampleWeddings: RealWedding[] = [
         text: [],
         photos: [rw.bride, rw.groom, rw.walkIn],
         figures: [
-          { photo: rw.bride, caption: "Mira, before the aisle", aspect: "4/5" },
+          { photo: rw.bride, caption: "Mira, before the aisle", aspect: "4/5", objectPosition: "50% 60%" },
           { photo: rw.groom, caption: "Sahil, greeting the room", aspect: "4/5" },
           { photo: rw.walkIn, caption: "The walk in", aspect: "3/2" },
         ],
@@ -185,7 +186,7 @@ const sampleWeddings: RealWedding[] = [
         intro: "What they wore, and what surrounded them",
         text: [],
         photos: [rw.gownBack],
-        figures: [{ photo: rw.gownBack, caption: "Cape sleeves, from behind", aspect: "2/3" }],
+        figures: [{ photo: rw.gownBack, caption: "Cape sleeves, from behind", aspect: "2/3", objectPosition: "50% 40%" }],
         variant: "details",
       },
       {
@@ -220,6 +221,7 @@ const sampleWeddings: RealWedding[] = [
       { name: "Sea glass", hex: "#5F9EA3", note: "The water" },
       { name: "Tulle", hex: "#EFE9DE", note: "The gown" },
     ],
+    paletteNote: "Five colours did all the work — two from the setting, three from the flowers and the tailoring.",
     details: [
       { label: "The gown", value: "Tiered tulle with pearl-detailed cape sleeves" },
       { label: "The suit", value: "Emerald green three-piece" },
@@ -229,16 +231,57 @@ const sampleWeddings: RealWedding[] = [
       { label: "Finale", value: "White petal toss down the aisle" },
     ],
     credits: [
-      { role: "Photography", vendorSlug: "aperture-marigold", name: "Aperture & Marigold" },
-      { role: "Venue", venueSlug: "courtyard-house", name: "The Courtyard House" },
-      { role: "Florals & styling", vendorSlug: "petal-and-thread", name: "Petal & Thread" },
-      { role: "Bridal makeup", vendorSlug: "mehr-studio", name: "Mehr Studio" },
+      {
+        role: "Photography",
+        vendorSlug: "aperture-marigold",
+        name: "Aperture & Marigold",
+        photo: rw.hero,
+        objectPosition: "38% 80%",
+      },
+      { role: "Venue", venueSlug: "courtyard-house", name: "The Courtyard House", photo: rw.chairs },
+      {
+        role: "Florals & styling",
+        vendorSlug: "petal-and-thread",
+        name: "Petal & Thread",
+        photo: rw.climb,
+        objectPosition: "50% 72%",
+      },
+      {
+        role: "Bridal makeup",
+        vendorSlug: "mehr-studio",
+        name: "Mehr Studio",
+        photo: rw.gownBack,
+        objectPosition: "50% 30%",
+      },
     ],
     getTheLook: [
-      { label: "Tropical floral installations", href: "/vendors?category=decor-styling", note: "Explore florists" },
-      { label: "Clifftop & seaside venues", href: "/vendors?category=venues", note: "Explore venues" },
-      { label: "Editorial wedding photography", href: "/vendors?category=photography-films", note: "Explore photographers" },
-      { label: "Bridal hair & makeup", href: "/vendors?category=makeup-beauty", note: "Explore makeup artists" },
+      {
+        label: "Tropical floral installations",
+        href: "/vendors?category=decor-styling",
+        note: "Explore florists",
+        photo: rw.confetti,
+        objectPosition: "50% 35%",
+      },
+      {
+        label: "Clifftop & seaside venues",
+        href: "/vendors?category=venues",
+        note: "Explore venues",
+        photo: rw.aerial,
+      },
+      {
+        label: "Coloured tailoring for grooms",
+        href: "/vendors?category=groom-wear",
+        note: "Explore menswear",
+        photo: rw.groom,
+        objectPosition: "55% 30%",
+      },
+      {
+        label: "Tulle & cape-sleeve gowns",
+        href: "/vendors?category=bridal-wear",
+        note: "Explore bridal",
+        photo: rw.bride,
+        objectPosition: "50% 62%",
+      },
     ],
     editorNote: "We kept the order the day actually happened in, and left the speeches out.",
   },

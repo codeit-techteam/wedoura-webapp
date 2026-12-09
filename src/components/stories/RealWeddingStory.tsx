@@ -38,6 +38,15 @@ function withAccent(text: string): ReactNode {
   );
 }
 
+/** Inline *emphasis* markers → italic gold, as in the pull-quote reference. */
+function withInlineAccent(text: string): ReactNode {
+  const parts = text.split(/(\*[^*]+\*)/g);
+  if (parts.length === 1) return text;
+  return parts.map((part, i) =>
+    part.startsWith("*") && part.endsWith("*") ? <em key={i}>{part.slice(1, -1)}</em> : part,
+  );
+}
+
 /** "Mira & Sahil" with the ampersand as the gold accent, as in the reference. */
 function coupleHeading(couple: string): ReactNode {
   const parts = couple.split("&");
@@ -137,7 +146,13 @@ function GalleryFigure({
       aria-label={`View larger: ${figure.caption ?? figure.photo.alt}`}
       onClick={() => onOpen(index)}
     >
-      <Photo photo={figure.photo} mode="cover" sizes={sizes} quality={75} />
+      <Photo
+        photo={figure.photo}
+        mode="cover"
+        sizes={sizes}
+        quality={75}
+        objectPosition={figure.objectPosition}
+      />
     </button>
   );
 }
@@ -281,6 +296,7 @@ export function RealWeddingStory({ wedding, cityName }: Props) {
   const palette = wedding.palette ?? [];
   const nightClips = wedding.nightClips ?? [];
   const photoCount = slides.length;
+  const paletteNote = wedding.paletteNote ?? wedding.editorNote;
 
   /** A photograph for a credit or look card, spread across the story. */
   const spreadPhoto = (i: number, count: number, offset = 0) => {
@@ -303,7 +319,14 @@ export function RealWeddingStory({ wedding, cityName }: Props) {
           {wedding.heroSubtitle && <span className="rw-hero-sub">{wedding.heroSubtitle}</span>}
         </div>
         <button type="button" className="rw-hero-img" aria-label={`View larger: ${wedding.cover.alt}`} onClick={() => setLightboxIndex(0)}>
-          <Photo photo={wedding.cover} mode="cover" sizes="100vw" priority quality={90} />
+          <Photo
+            photo={wedding.cover}
+            mode="cover"
+            sizes="100vw"
+            priority
+            quality={90}
+            objectPosition={wedding.heroObjectPosition ?? "42% 78%"}
+          />
         </button>
       </section>
 
@@ -367,7 +390,9 @@ export function RealWeddingStory({ wedding, cityName }: Props) {
       {/* Chapters */}
       {story.resolved.map((entry, i) => {
         const { chapter, id, numeral, rows, placed } = entry;
-        const chapterLines = chapter.intro ? [chapter.intro] : chapter.text;
+        /* Details chapter keeps its intro for the facts panel, not the opener. */
+        const chapterLines =
+          chapter.variant === "details" ? chapter.text : chapter.intro ? [chapter.intro] : chapter.text;
         const header = (
           <Reveal className="rw-ch">
             <span className="rw-num">{numeral}</span>
@@ -464,7 +489,7 @@ export function RealWeddingStory({ wedding, cityName }: Props) {
             {i === 0 && wedding.pullQuote && (
               <Reveal as="section" className="rw-pull">
                 <span className="rw-cap">Editor’s note</span>
-                <p>{wedding.pullQuote}</p>
+                <p>{withInlineAccent(wedding.pullQuote)}</p>
               </Reveal>
             )}
 
@@ -479,7 +504,7 @@ export function RealWeddingStory({ wedding, cityName }: Props) {
                         Drawn from the <em>photographs</em>
                       </h2>
                     </div>
-                    {wedding.editorNote && <p>{wedding.editorNote}</p>}
+                    {paletteNote && <p>{paletteNote}</p>}
                   </header>
                 </Reveal>
                 <Reveal className="rw-sw">
@@ -513,11 +538,16 @@ export function RealWeddingStory({ wedding, cityName }: Props) {
                 : credit.vendorSlug
                   ? `/vendors/${credit.vendorSlug}`
                   : undefined;
-              const photo = spreadPhoto(i, credits.length);
+              const photo = credit.photo ?? spreadPhoto(i, credits.length);
               const card = (
                 <>
                   <div className="rw-im">
-                    <Photo photo={photo} mode="cover" sizes="(min-width: 56.25rem) 25vw, 78vw" />
+                    <Photo
+                      photo={photo}
+                      mode="cover"
+                      sizes="(min-width: 56.25rem) 25vw, 78vw"
+                      objectPosition={credit.objectPosition}
+                    />
                   </div>
                   <div className="rw-t">
                     <span className="rw-cap gold">{credit.role}</span>
@@ -561,7 +591,12 @@ export function RealWeddingStory({ wedding, cityName }: Props) {
               <Reveal key={item.label} as="div">
                 <Link href={item.href}>
                   <span className="rw-im">
-                    <Photo photo={spreadPhoto(i, look.length, 2)} mode="cover" sizes="(min-width: 56.25rem) 25vw, 78vw" />
+                    <Photo
+                      photo={item.photo ?? spreadPhoto(i, look.length, 2)}
+                      mode="cover"
+                      sizes="(min-width: 56.25rem) 25vw, 78vw"
+                      objectPosition={item.objectPosition}
+                    />
                   </span>
                   <b>{item.label}</b>
                   <span className="rw-cap gold">{item.note ?? "Explore vendors"} →</span>

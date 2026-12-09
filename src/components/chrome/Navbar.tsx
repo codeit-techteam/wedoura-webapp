@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { AccountNav } from "@/components/chrome/AccountNav";
 import { MobileMenu } from "@/components/chrome/MobileMenu";
-import { NAV_LEFT, NAV_LIST, NAV_RIGHT } from "@/components/chrome/nav";
+import { NAV_CTA, NAV_LEFT, NAV_RIGHT } from "@/components/chrome/nav";
 import { SearchOverlay } from "@/components/chrome/SearchOverlay";
 import { Wordmark } from "@/components/chrome/Wordmark";
 import { Icon } from "@/components/ui/Icon";
@@ -102,10 +102,10 @@ export function Navbar({ categories, cities }: Props) {
             </li>
             <li>
               <Link
-                href={NAV_LIST.href}
+                href={NAV_CTA.href}
                 className="inline-flex min-h-11 items-center whitespace-nowrap border border-ink bg-ink px-4 font-sans text-button font-medium tracking-button text-ivory uppercase hover:border-gold-deep hover:bg-gold-deep xl:px-5"
               >
-                {NAV_LIST.label}
+                {NAV_CTA.label}
               </Link>
             </li>
           </ul>

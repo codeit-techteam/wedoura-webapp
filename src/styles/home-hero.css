@@ -1,0 +1,169 @@
+/*
+  Homepage first screen — ported from
+  docs/reference/client-v2/extracted/home/styles.css (.first / .hero / .heroimg / .below).
+  Scoped under .home-hero.
+*/
+
+.home-hero {
+  --hh-side: clamp(20px, 5vw, 88px);
+  background: var(--color-ivory);
+  color: var(--color-copy);
+}
+
+/* Text + photo share the first viewport */
+.home-hero .first {
+  display: flex;
+  flex-direction: column;
+  height: calc(100svh - 112px);
+  min-height: 620px;
+}
+
+.home-hero .hero {
+  flex: none;
+  text-align: center;
+  padding: clamp(28px, 3.4vw, 52px) 6vw clamp(26px, 3vw, 44px);
+}
+
+.home-hero .hero .cap {
+  display: block;
+  font: 500 12px / 1.4 var(--font-sans);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--color-gold-deep);
+}
+
+.home-hero .hero h1 {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: clamp(46px, 5.6vw, 96px);
+  line-height: 0.98;
+  letter-spacing: -0.01em;
+  margin: 14px 0 0;
+  color: var(--color-ink);
+  text-wrap: balance;
+}
+
+.home-hero .hero h1 em {
+  font-style: italic;
+  color: var(--color-gold-deep);
+}
+
+.home-hero .hero .lead {
+  max-width: 30em;
+  margin: 16px auto 0;
+  font-size: clamp(18px, 1.4vw, 21px);
+  line-height: 1.55;
+  color: var(--color-mute);
+}
+
+/* Full-bleed photo fills the rest of the first screen (client final CSS: margin:0) */
+.home-hero .heroimg {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  overflow: hidden;
+  background: var(--color-sand);
+}
+
+.home-hero .heroimg img {
+  object-position: 50% 72%;
+  animation: home-hero-settle 3s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes home-hero-settle {
+  from {
+    transform: scale(1.08);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+/* Search overlaps the photo */
+.home-hero .below {
+  position: relative;
+  z-index: 3;
+  margin-top: -46px;
+  padding: 0 6vw;
+  text-align: center;
+}
+
+.home-hero .below .srch-wrap {
+  margin-top: 0;
+}
+
+.home-hero .chk {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px 34px;
+  margin-top: 26px;
+  font: 400 15px / 1.4 var(--font-sans);
+  color: var(--color-mute);
+  list-style: none;
+  padding: 0;
+}
+
+.home-hero .chk li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.home-hero .chk li::before {
+  content: "✓";
+  color: var(--color-gold-deep);
+}
+
+@media (max-width: 900px) {
+  .home-hero .first {
+    height: auto;
+    min-height: 0;
+  }
+
+  .home-hero .hero {
+    padding: 36px 22px 28px;
+  }
+
+  .home-hero .hero .cap {
+    font-size: 10.5px;
+    letter-spacing: 0.18em;
+    line-height: 1.6;
+  }
+
+  .home-hero .hero h1 {
+    font-size: clamp(40px, 11.5vw, 56px);
+    line-height: 1.02;
+  }
+
+  .home-hero .hero .lead {
+    font-size: 18px;
+  }
+
+  .home-hero .heroimg {
+    flex: none;
+    height: auto;
+    aspect-ratio: 4 / 5;
+    margin: 0;
+  }
+
+  .home-hero .below {
+    z-index: auto;
+    margin-top: -36px;
+    padding: 0 16px;
+  }
+
+  .home-hero .chk {
+    gap: 8px 18px;
+    margin-top: 22px;
+    font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-hero .heroimg img {
+    animation: none;
+  }
+}

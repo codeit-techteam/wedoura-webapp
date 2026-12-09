@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/ui/Button";
 import { createPlanningRequest } from "@/lib/journey-api";
 
 const CITY_OPTIONS = [
@@ -23,9 +22,11 @@ const BUDGET_OPTIONS = [
 
 type State = "idle" | "success";
 
-const fieldBase =
-  "w-full border border-line bg-transparent px-4 py-3 text-[1rem] text-ink placeholder:text-mute/60 focus:outline-none focus:border-ink transition-colors";
-const labelBase = "label mb-1.5 block text-mute";
+const labelClass =
+  "mb-0 block font-sans text-[0.6875rem] font-medium tracking-[0.26em] text-gold-deep uppercase";
+const fieldClass =
+  "w-full border-0 bg-transparent py-1.5 font-sans text-[1.0625rem] text-ink outline-none placeholder:text-mute/70 focus:outline-none";
+const cellClass = "block border-b border-line py-3.5";
 
 export function PlanningHelpForm() {
   const [name, setName] = useState("");
@@ -46,7 +47,7 @@ export function PlanningHelpForm() {
       setNameError("");
     }
     if (!whatsapp.trim()) {
-      setWaError("Please add a WhatsApp or phone number so we can reach you.");
+      setWaError("Please add a WhatsApp number so we can reach you.");
       ok = false;
     } else {
       setWaError("");
@@ -68,10 +69,10 @@ export function PlanningHelpForm() {
 
   if (state === "success") {
     return (
-      <div className="rounded-none border border-line bg-white px-8 py-10 text-center">
+      <div className="mt-10 border-b border-line py-8">
         <p className="font-serif text-[1.4rem] leading-snug text-ink">
-          Thank you, {name.trim()}.<br />
-          <span className="text-mute font-sans text-body">
+          Thank you, {name.trim()}.
+          <span className="mt-2 block font-sans text-[1rem] text-mute">
             Our planning team will send your shortlist within 24 hours.
           </span>
         </p>
@@ -86,113 +87,90 @@ export function PlanningHelpForm() {
         submit();
       }}
       noValidate
-      className="space-y-5"
+      className="mt-10"
     >
-      {/* Names – full width */}
-      <div>
-        <label htmlFor="plan-names" className={labelBase}>
-          Your names
-        </label>
-        <input
-          id="plan-names"
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="e.g. Priya & Rahul"
-          className={fieldBase}
-          aria-describedby={nameError ? "plan-names-err" : undefined}
-        />
-        {nameError && (
-          <p id="plan-names-err" className="mt-1.5 text-small text-red-600">
-            {nameError}
-          </p>
-        )}
-      </div>
-
-      {/* 2-col grid */}
-      <div className="grid gap-5 sm:grid-cols-2">
-        {/* WhatsApp */}
-        <div>
-          <label htmlFor="plan-wa" className={labelBase}>
-            WhatsApp or phone
-          </label>
+      <div className="grid grid-cols-1 gap-x-7 sm:grid-cols-2">
+        <label className={`${cellClass} sm:col-span-2`}>
+          <span className={labelClass}>Your names</span>
           <input
-            id="plan-wa"
+            type="text"
+            autoComplete="name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className={fieldClass}
+            aria-invalid={Boolean(nameError)}
+            aria-describedby={nameError ? "plan-names-err" : undefined}
+          />
+          {nameError ? (
+            <span id="plan-names-err" className="mt-1 block font-sans text-[0.875rem] text-[#9B2C2C]">
+              {nameError}
+            </span>
+          ) : null}
+        </label>
+
+        <label className={cellClass}>
+          <span className={labelClass}>WhatsApp number</span>
+          <input
             type="tel"
+            inputMode="tel"
+            autoComplete="tel"
             value={whatsapp}
             onChange={(e) => setWhatsapp(e.target.value)}
-            placeholder="+91 98765 43210"
-            className={fieldBase}
+            className={fieldClass}
+            aria-invalid={Boolean(waError)}
             aria-describedby={waError ? "plan-wa-err" : undefined}
           />
-          {waError && (
-            <p id="plan-wa-err" className="mt-1.5 text-small text-red-600">
+          {waError ? (
+            <span id="plan-wa-err" className="mt-1 block font-sans text-[0.875rem] text-[#9B2C2C]">
               {waError}
-            </p>
-          )}
-        </div>
+            </span>
+          ) : null}
+        </label>
 
-        {/* Wedding date */}
-        <div>
-          <label htmlFor="plan-date" className={labelBase}>
-            Wedding date
-          </label>
+        <label className={cellClass}>
+          <span className={labelClass}>Wedding date</span>
           <input
-            id="plan-date"
             type="date"
             value={weddingDate}
             onChange={(e) => setWeddingDate(e.target.value)}
-            className={fieldBase}
+            className={fieldClass}
           />
-        </div>
+        </label>
 
-        {/* City */}
-        <div>
-          <label htmlFor="plan-city" className={labelBase}>
-            Wedding city
-          </label>
-          <select
-            id="plan-city"
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-            className={fieldBase}
-          >
-            <option value="">Select a city</option>
+        <label className={cellClass}>
+          <span className={labelClass}>City</span>
+          <select value={city} onChange={(e) => setCity(e.target.value)} className={fieldClass}>
+            <option value="">Choose a city</option>
             {CITY_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
             ))}
           </select>
-        </div>
+        </label>
 
-        {/* Budget */}
-        <div>
-          <label htmlFor="plan-budget" className={labelBase}>
-            Budget
-          </label>
-          <select
-            id="plan-budget"
-            value={budget}
-            onChange={(e) => setBudget(e.target.value)}
-            className={fieldBase}
-          >
-            <option value="">Select a range</option>
+        <label className={cellClass}>
+          <span className={labelClass}>Budget</span>
+          <select value={budget} onChange={(e) => setBudget(e.target.value)} className={fieldClass}>
+            <option value="">Choose a range</option>
             {BUDGET_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
             ))}
           </select>
-        </div>
+        </label>
       </div>
 
-      <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-        <Button type="submit" variant="solid" tone="ink">
-          Get my shortlist
-        </Button>
-        <p className="text-small text-mute">Free, with no obligation. Replies within 24 hours.</p>
-      </div>
+      <button
+        type="submit"
+        className="mt-8 inline-flex min-h-12 items-center border border-ink bg-ink px-8 font-sans text-[0.75rem] font-medium tracking-[0.24em] text-ivory uppercase hover:border-gold-deep hover:bg-gold-deep"
+      >
+        Get my shortlist
+      </button>
+      <p className="mt-4 font-sans text-[0.9375rem] text-mute">
+        Free, with no obligation. Replies within 24 hours.
+      </p>
     </form>
   );
 }

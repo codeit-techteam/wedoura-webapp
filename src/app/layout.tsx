@@ -46,7 +46,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <style>{`[style]{opacity:1!important;transform:none!important;clip-path:none!important}`}</style>
         </noscript>
       </head>
-      <body className="flex min-h-full flex-col bg-ivory text-copy">
+      <body className="flex min-h-full min-w-0 flex-col bg-ivory text-copy">
         <JsonLd schema={[organizationSchema(), webSiteSchema()]} />
         <MotionProvider>
           <SmoothScroll>{children}</SmoothScroll>

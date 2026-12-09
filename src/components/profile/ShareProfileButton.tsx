@@ -41,7 +41,7 @@ export function ShareProfileButton({ title, className }: Props) {
       className={className}
     >
       {copied ? (
-        <span className="label">Link copied</span>
+        <span>Link copied</span>
       ) : (
         <>
           <svg
@@ -54,11 +54,10 @@ export function ShareProfileButton({ title, className }: Props) {
             strokeLinecap="round"
             strokeLinejoin="round"
             aria-hidden="true"
-            className="shrink-0"
           >
             <path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7" />
           </svg>
-          <span className="label">Share</span>
+          <span>Share</span>
         </>
       )}
     </button>

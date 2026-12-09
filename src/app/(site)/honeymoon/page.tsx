@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import "@/styles/honeymoon.css";
@@ -28,17 +29,17 @@ import { patchedHref, pickParams } from "@/lib/url";
 export const metadata: Metadata = pageMeta({
   title: "Honeymoon",
   description:
-    "Honeymoons planned around the two of you: five-star stays, slow itineraries and small moments, in India and overseas.",
+    "Five-star hotels, packages from trusted travel agencies, and small moments made for two, all in one calm place.",
   path: "/honeymoon",
 });
 
-/** Which destination photo illustrates each mood card. */
-const MOOD_COVERS: Record<string, string> = {
-  Beach: "goa",
-  Hills: "coorg",
-  Heritage: "rajasthan",
-  Backwaters: "kerala-backwaters",
-  Overseas: "maldives",
+/** Mood covers from the client honeymoon HTML image map. */
+const MOOD_COVERS: Record<string, { src: string; pos: string }> = {
+  Beach: { src: "/ref/honeymoon/image-02.webp", pos: "50% 60%" },
+  Hills: { src: "/ref/honeymoon/image-13.webp", pos: "50% 40%" },
+  Heritage: { src: "/ref/honeymoon/image-11.webp", pos: "50% 50%" },
+  Backwaters: { src: "/ref/honeymoon/image-09.webp", pos: "50% 50%" },
+  Overseas: { src: "/ref/honeymoon/image-04.webp", pos: "50% 60%" },
 };
 
 const MOOD_LINES: Record<string, string> = {
@@ -77,72 +78,87 @@ export default async function HoneymoonPage({ searchParams }: PageProps<"/honeym
   const india = destinations.filter((d) => d.country === "India");
   const overseas = destinations.filter((d) => d.country !== "India");
 
-  const heroPhoto = destinations.find((d) => d.slug === "maldives")?.cover ?? destinations[0]?.cover;
-  const planPhoto = destinations.find((d) => d.slug === "kerala-backwaters")?.cover ?? destinations[0]?.cover;
-
-  const filmSrc = existsSync(path.join(process.cwd(), "public", "films", "honeymoon.mp4"))
-    ? "/films/honeymoon.mp4"
-    : undefined;
-  const filmPoster = existsSync(path.join(process.cwd(), "public", "films", "honeymoon.jpg"))
-    ? "/films/honeymoon.jpg"
+  const filmSrc = existsSync(path.join(process.cwd(), "public", "ref", "honeymoon", "video-01.mp4"))
+    ? "/ref/honeymoon/video-01.mp4"
+    : existsSync(path.join(process.cwd(), "public", "films", "honeymoon.mp4"))
+      ? "/films/honeymoon.mp4"
+      : undefined;
+  const filmPoster = existsSync(path.join(process.cwd(), "public", "ref", "honeymoon", "image-04.webp"))
+    ? "/ref/honeymoon/image-04.webp"
     : undefined;
 
   return (
     <main className="hm hm-page pb-section-sm">
-      {/* Hero */}
+      {/* Hero — client honeymoon HTML */}
       <section className="first">
         <div className="hero">
-          <span className="cap gold">Honeymoons by Wedoura</span>
+          <span className="cap gold">Wedoura Honeymoon</span>
           <h1>
-            The first trip of <em>the rest of your lives</em>
+            Quiet escapes, <em>planned</em> by people who care
           </h1>
           <p className="lead">
-            Five-star stays, slow itineraries and small moments planned around the two of you — in India and overseas.
+            Five-star hotels, packages from trusted travel agencies, and small moments made for two, all in one
+            calm place.
           </p>
         </div>
-        {heroPhoto && (
-          <div className="heroimg">
-            <Photo photo={heroPhoto} mode="cover" sizes="100vw" priority />
-          </div>
-        )}
-        <div className="below">
-          <HoneymoonSearch
-            destinations={destinations.map((d) => ({ slug: d.slug, name: d.name, country: d.country }))}
-            moods={moods}
-            initialWhere={where}
-            initialMood={mood}
+        <div className="heroimg">
+          <Image
+            src="/ref/honeymoon/image-04.webp"
+            alt="A bride standing on a wooden deck above turquoise water"
+            fill
+            className="object-cover object-[50%_62%]"
+            sizes="100vw"
+            priority
+            unoptimized
           />
-          <div className="chk">
-            <span>Hand-picked stays</span>
-            <span>One planner, start to finish</span>
-            <span>No payment taken on Wedoura</span>
-          </div>
         </div>
       </section>
 
+      <div className="below">
+        <HoneymoonSearch
+          destinations={destinations.map((d) => ({ slug: d.slug, name: d.name, country: d.country }))}
+          moods={moods}
+          initialWhere={where}
+          initialMood={mood}
+        />
+        <div className="chk">
+          <span>Hand-picked five-star stays</span>
+          <span>Trusted travel agencies</span>
+          <span>Candlelight and spa moments</span>
+        </div>
+      </div>
+
       {/* Moods */}
-      <section className="sec" aria-label="Honeymoon moods">
+      <section className="sec" id="moods" aria-label="Honeymoon moods">
         <div className="hd">
           <div>
-            <span className="cap gold">Begin with a feeling</span>
+            <span className="cap gold">Start with a feeling</span>
             <h2>
-              What kind of <em>honeymoon</em>?
+              Choose your <em>mood</em>
             </h2>
           </div>
         </div>
         <div className="moods">
           {moods.map((m) => {
-            const cover = destinations.find((d) => d.slug === MOOD_COVERS[m])?.cover;
+            const cover = MOOD_COVERS[m];
             return (
               <Link key={m} className="mood" href={`/honeymoon?mood=${encodeURIComponent(m)}#stay`}>
-                {cover && (
-                  <span className="im zoom block">
-                    <Photo photo={cover} mode="cover" sizes="(min-width: 64rem) 19vw, 64vw" />
+                {cover ? (
+                  <span className="im zoom block relative overflow-hidden">
+                    <Image
+                      src={cover.src}
+                      alt=""
+                      fill
+                      className="object-cover"
+                      style={{ objectPosition: cover.pos }}
+                      sizes="(min-width: 64rem) 19vw, 64vw"
+                      unoptimized
+                    />
                   </span>
-                )}
+                ) : null}
                 <span className="t block">
                   <h3>{m}</h3>
-                  {MOOD_LINES[m] && <p>{MOOD_LINES[m]}</p>}
+                  {MOOD_LINES[m] ? <p>{MOOD_LINES[m]}</p> : null}
                 </span>
               </Link>
             );
@@ -154,16 +170,13 @@ export default async function HoneymoonPage({ searchParams }: PageProps<"/honeym
       <section className="sec" id="stay">
         <div className="hd">
           <div>
-            <span className="cap gold">Stays for two</span>
+            <span className="cap gold">Five-star stays</span>
             <h2>
-              Rooms worth <em>staying in</em>
+              Hotels worth the <em>journey</em>
             </h2>
-            <p>
-              Hotels and resorts we trust with a first week of marriage{whereDest ? ` — around ${whereDest.name}` : ""}.
-            </p>
           </div>
           <Link className="lnk" href="/honeymoon/stays">
-            All stays
+            View all hotels
           </Link>
         </div>
         <nav className="tabs" aria-label="Filter stays by mood">
@@ -171,7 +184,11 @@ export default async function HoneymoonPage({ searchParams }: PageProps<"/honeym
             All moods
           </Link>
           {moods.map((m) => (
-            <Link key={m} className={mood === m ? "on" : ""} href={`${patchedHref("/honeymoon", params, { mood: m })}#stay`}>
+            <Link
+              key={m}
+              className={mood === m ? "on" : ""}
+              href={`${patchedHref("/honeymoon", params, { mood: m })}#stay`}
+            >
               {m}
             </Link>
           ))}
@@ -192,28 +209,25 @@ export default async function HoneymoonPage({ searchParams }: PageProps<"/honeym
         )}
       </section>
 
-      {/* Film (only when a clip exists) */}
-      {filmSrc && <HoneymoonFilm src={filmSrc} poster={filmPoster} label="A Wedoura honeymoon, on film" />}
+      {filmSrc ? <HoneymoonFilm src={filmSrc} poster={filmPoster} label="A Wedoura honeymoon, on film" /> : null}
 
-      {/* Statement */}
       <section className="state">
         <p>
-          The wedding was for everyone. <em>This one is just for the two of you.</em>
+          The wedding is for everyone. <em>The honeymoon</em> is just for you two.
         </p>
       </section>
 
       {/* Packages */}
-      <section className="sec" id="packages">
+      <section className="sec" id="packages" style={{ paddingTop: 0 }}>
         <div className="hd">
           <div>
-            <span className="cap gold">Planned end to end</span>
+            <span className="cap gold">From trusted travel agencies</span>
             <h2>
               Honeymoon <em>packages</em>
             </h2>
-            <p>Flights to farewell dinner — one planner holds the whole trip, and you just show up.</p>
           </div>
           <Link className="lnk" href="/honeymoon/packages">
-            All packages
+            Compare all packages
           </Link>
         </div>
         {packages.length > 0 ? (
@@ -232,26 +246,25 @@ export default async function HoneymoonPage({ searchParams }: PageProps<"/honeym
         )}
       </section>
 
-      {/* Experiences */}
-      {experiences.length > 0 && (
+      {experiences.length > 0 ? (
         <section className="sec" id="experiences">
           <div className="hd">
             <div>
               <span className="cap gold">Small moments, big memories</span>
               <h2>
-                Moments <em>for two</em>
+                Moments to plan <em>for two</em>
               </h2>
-              <p>Add these to your plan and we’ll weave them into the trip where they fit best.</p>
+              <p>Add the ones you love. We’ll arrange them wherever you stay.</p>
             </div>
           </div>
           <div className="xps">
             {experiences.map((xp) => (
               <article className="xp" key={xp.slug}>
-                {xp.cover && (
+                {xp.cover ? (
                   <div className="im zoom">
                     <Photo photo={xp.cover} mode="cover" sizes="(min-width: 64rem) 30vw, 46vw" />
                   </div>
-                )}
+                ) : null}
                 <div className="t">
                   <h3>{xp.name}</h3>
                   <p>{xp.description}</p>
@@ -264,15 +277,15 @@ export default async function HoneymoonPage({ searchParams }: PageProps<"/honeym
             ))}
           </div>
         </section>
-      )}
+      ) : null}
 
       {/* How it works */}
-      <section className="how" aria-label="How it works">
-        <div className="hd">
+      <section className="how" id="how" aria-label="How it works" style={{ marginTop: "clamp(140px,14vw,230px)" }}>
+        <div className="hd" style={{ marginBottom: "clamp(50px,6vw,80px)" }}>
           <div>
-            <span className="cap gold">How it works</span>
+            <span className="cap gold">How Honeymoon works</span>
             <h2>
-              Three steps to <em>wheels up</em>
+              Three easy <em>steps</em>
             </h2>
           </div>
         </div>
@@ -280,35 +293,26 @@ export default async function HoneymoonPage({ searchParams }: PageProps<"/honeym
           <div>
             <b>1</b>
             <h3>Tell us your dream</h3>
-            <p>A mood, a month and a budget are enough. The form below takes two minutes.</p>
+            <p>Share your month, budget and mood, from quiet hills to a private island.</p>
           </div>
           <div>
             <b>2</b>
-            <h3>Get a plan made for two</h3>
-            <p>One planner designs the trip with you — stays, days and the moments you picked.</p>
+            <h3>Compare stays and packages</h3>
+            <p>See hotels, agency itineraries and open prices side by side, with nothing hidden.</p>
           </div>
           <div>
             <b>3</b>
-            <h3>Pack and go</h3>
-            <p>You confirm directly with the hotels and agencies. No payment is taken on Wedoura.</p>
+            <h3>Travel with a planner by your side</h3>
+            <p>We help you book, add the small surprises, and stay reachable for the whole trip.</p>
           </div>
         </div>
       </section>
 
       {/* Destinations */}
-      <section className="sec" aria-label="Destinations">
-        <div className="hd">
-          <div>
-            <span className="cap gold">Where to next</span>
-            <h2>
-              Destination <em>guides</em>
-            </h2>
-            <p>Full guides — what to do, where to stay, and how to keep the first week unhurried.</p>
-          </div>
-        </div>
+      <section className="sec" id="destinations" aria-label="Destinations">
         <div className="dest">
           <div>
-            <span className="cap gold">In India</span>
+            <span className="cap gold">Browse in India</span>
             <div className="loc">
               {india.map((d) => (
                 <Link key={d.slug} href={`/honeymoon/${d.slug}`}>
@@ -318,7 +322,7 @@ export default async function HoneymoonPage({ searchParams }: PageProps<"/honeym
             </div>
           </div>
           <div>
-            <span className="cap gold">Overseas</span>
+            <span className="cap gold">Browse overseas</span>
             <div className="loc">
               {overseas.map((d) => (
                 <Link key={d.slug} href={`/honeymoon/${d.slug}`}>
@@ -332,37 +336,44 @@ export default async function HoneymoonPage({ searchParams }: PageProps<"/honeym
 
       {/* Planning form */}
       <section className="plan" id="plan">
-        {planPhoto && (
-          <div className="im">
-            <Photo photo={planPhoto} mode="cover" sizes="(min-width: 64rem) 54vw, 100vw" />
-          </div>
-        )}
+        <div className="im">
+          <Image
+            src="/ref/honeymoon/image-12.webp"
+            alt="A couple in silk and temple jewellery, sharing a quiet moment"
+            fill
+            className="object-cover object-[40%_40%]"
+            sizes="(min-width: 64rem) 54vw, 100vw"
+            unoptimized
+          />
+        </div>
         <div className="fm">
-          <span className="cap gold">Free planning help</span>
+          <span className="cap gold">Free honeymoon planning</span>
           <h2>
-            Tell us <em>your dream</em>
+            Tell us your dream, we’ll <em>shape</em> the trip
           </h2>
-          <p className="sub">Two minutes now, honeymoon ideas in your WhatsApp by tomorrow.</p>
+          <p className="sub">
+            Share your month, mood and budget, and our team will send hotels and packages that fit, within a day.
+          </p>
           <HoneymoonLandingPlanForm moods={moods} />
         </div>
       </section>
 
-      {/* Partner band (hidden with no active honeymoon partner) */}
-      {partners[0] && (
+      {partners[0] ? (
         <div className="mt-section">
           <PartnerBand partner={partners[0]} />
         </div>
-      )}
+      ) : null}
 
-      {/* Join band */}
-      <section className="join" aria-label="For hotels and travel agencies">
-        <span className="cap">For hotels &amp; travel agencies</span>
+      <section className="join" id="join" aria-label="For hotels and travel agencies">
+        <span className="cap">For hotels and travel agencies</span>
         <h2>
-          Host the <em>first trip</em> of their lives
+          Host Wedoura <em>couples</em>
         </h2>
-        <p>If couples leave your property a little more in love, we’d like to list you.</p>
+        <p>
+          List your property or itineraries with open pricing, and meet newly-weds who are planning something special.
+        </p>
         <Link className="btn" href="/list-your-business">
-          List your property
+          Partner with us
         </Link>
       </section>
 

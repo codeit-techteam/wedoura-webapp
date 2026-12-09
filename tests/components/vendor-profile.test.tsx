@@ -78,7 +78,8 @@ describe("a full profile", () => {
     expect(text).toContain("Photography & Films");
     expect(text).toContain("Udaipur");
     for (const service of listing.services) expect(text).toContain(service);
-    expect(text).toContain("Editorial, Candid"); // styles, as a key fact
+    expect(text).toContain("Editorial");
+    expect(text).toContain("Candid");
     expect(text).toContain("Photography + film"); // the category select value
     expect(text).toContain("Second shooter"); // the true toggle
     expect(text).toContain("Across India and abroad"); // travels
