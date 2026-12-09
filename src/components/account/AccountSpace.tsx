@@ -347,7 +347,7 @@ function Shortlist({
     return (
       <div>
         <h1 className="font-serif text-h2">Your shortlist</h1>
-        <p className="mt-4 text-mute">Nothing saved yet. Browse vendors and tap the bookmark.</p>
+        <p className="mt-4 text-mute">Nothing on your moodboard yet. Browse vendors and tap the bookmark.</p>
         <Button href="/vendors" className="mt-6">
           Find vendors
         </Button>
@@ -357,7 +357,7 @@ function Shortlist({
   return (
     <div>
       <h1 className="font-serif text-h2">Your shortlist</h1>
-      <p className="mt-3 text-mute">Synced with Saved. Select up to three to compare.</p>
+      <p className="mt-3 text-mute">Synced with Moodboards. Select up to three to compare.</p>
       <ul className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {vendors.map((v) => {
           const inCompare = compare.includes(v.slug);

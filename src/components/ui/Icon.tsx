@@ -3,6 +3,8 @@ import { cn } from "@/lib/cn";
 export type IconName =
   | "search"
   | "bookmark"
+  | "heart"
+  | "share"
   | "menu"
   | "close"
   | "home"
@@ -25,6 +27,16 @@ const paths: Record<IconName, React.ReactNode> = {
     </>
   ),
   bookmark: <path d="M6 4h12v17l-6-4.5L6 21z" />,
+  heart: <path d="M12 20s-7-4.4-7-9.2C5 7.5 7.2 5.5 9.6 5.5c1.4 0 2.6.7 3.4 1.8.8-1.1 2-1.8 3.4-1.8 2.4 0 4.6 2 4.6 5.3C19 15.6 12 20 12 20z" />,
+  share: (
+    <>
+      <circle cx="18" cy="5" r="2.5" />
+      <circle cx="6" cy="12" r="2.5" />
+      <circle cx="18" cy="19" r="2.5" />
+      <path d="M8.2 10.8 15.8 6.7" />
+      <path d="M8.2 13.2 15.8 17.3" />
+    </>
+  ),
   menu: (
     <>
       <path d="M3 7h18" />

@@ -60,7 +60,7 @@ BASE_URL=http://localhost:3001 npm run screenshots  # docs/screenshots + keyboar
 - **Forms are screens only.** Validate, show a success state, send nothing.
 - **One component per pattern.** Cards, rails, tabs, filters, accordions, empty states and skeletons live in
   src/components/{cards,browse,ui}; never rebuild one inline. Tabs/filters/sort/search state lives in URL query
-  params, so every state is linkable and back works. Saved state only through
+  params, so every state is linkable and back works. Moodboard state only through
   src/lib/saved.ts. Stale photos after replacing files? Delete .next/cache/images.
 - **Lists are server-rendered.** A list page reads its `searchParams` prop, normalises it with `pickParams`
   (src/lib/url.ts), filters through `@/lib/api` and renders the cards itself. Controls get `pathname` + `params`
@@ -71,7 +71,7 @@ BASE_URL=http://localhost:3001 npm run screenshots  # docs/screenshots + keyboar
   Never render separate desktop and mobile copies of the same content; pinned sections upgrade one copy via
   `useIsDesktop()` (src/lib/media.ts).
 - **Nothing ships the whole dataset.** Search suggestions come from `/api/search` (≤5/3/3, debounced in
-  `SearchOverlay`); `/saved` fetches only its shortlisted slugs (`/api/vendors/by-slugs`, `/api/weddings/by-slugs`);
+  `SearchOverlay`); `/moodboards` fetches only its pinned slugs (`/api/vendors/by-slugs`, `/api/weddings/by-slugs`);
   the homepage is fixed-size (6 featured via `listFeatured`: featured → featuredOrder → `publishedAt` desc; three cards per row).
   Never pass a full vendor list to a client component. The vendor directory is `<VendorBrowse>`
   (src/components/browse), rendered bare by `/vendors` and pinned by `/vendors/[category]/[city]`
@@ -83,7 +83,7 @@ BASE_URL=http://localhost:3001 npm run screenshots  # docs/screenshots + keyboar
 - **SEO.** Every page sets a canonical (`absoluteUrl` from src/lib/site-config.ts — also the one config for
   site name, email and socials; empty social = hidden). JSON-LD builders live in src/lib/schema.ts (never
   aggregateRating/review/priceRange), rendered by `<JsonLd>`. app/sitemap.ts + app/robots.ts exclude
-  /demo, /login, /vendor-studio, /saved, /styleguide; the studio layout is a server wrapper exporting noindex.
+  /demo, /login, /vendor-studio, /saved, /moodboards, /styleguide; the studio layout is a server wrapper exporting noindex.
 
 ## Motion (these patterns, nothing else)
 
@@ -123,7 +123,7 @@ src/components/chrome  Navbar (+SiteHeader), VendorsPanel, SearchOverlay, Mobile
 src/components/media   Photo, PhotoCard, CardRow, FilmPreview, PhotoGrid (uncropped grid + viewer)
 src/components/cards   VendorCard, StoryCard, ArticleCard, PhotoTile  (the one card per content type)
 src/components/browse  Rail, UnderlineTabs (links), FilterBar+FilterSelect, BottomSheet, LoadMore (?show=),
-                       SavedList (fetches its shortlist), VendorBrowse (THE vendor directory, bare + pinned)
+                       SavedList (fetches moodboard pins), VendorBrowse (THE vendor directory, bare + pinned)
 src/components/seo     JsonLd (renders src/lib/schema.ts builders)
 src/components/profile VendorProfile (cover, key facts, content column + sticky inquiry aside), StickySubnav,
                        StickyActionBar (below lg), InquiryForm (compact variant), AlbumList (large covers),

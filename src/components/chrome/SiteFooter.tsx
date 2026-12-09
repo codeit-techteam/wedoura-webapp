@@ -11,7 +11,7 @@ const columns = [
       { href: "/blogs", label: "Journal" },
       { href: "/honeymoon", label: "Honeymoon" },
       { href: "/soulmates", label: "Soulmates" },
-      { href: "/saved", label: "Saved" },
+      { href: "/moodboards", label: "Moodboards" },
     ],
   },
   {

@@ -49,6 +49,7 @@ const sampleWeddings: RealWedding[] = [
     filmId: "film-udaipur",
     excerpt: "A mehendi on the terrace, pheras at sunrise and a dinner that ran until the birds started.",
     cover: photos.p24,
+    likeCount: 248,
     chapters: [
       {
         numeral: "I",
@@ -101,6 +102,7 @@ const sampleWeddings: RealWedding[] = [
     excerpt:
       "A timber deck at the cliff's edge, tropical florals against open blue, and a walk back up the aisle under a storm of white petals.",
     cover: rw.hero,
+    likeCount: 412,
     featured: true,
     heroEyebrow: "Real Wedding · The Courtyard House",
     heroSubtitle: "Vows at the edge of the sea",
@@ -295,6 +297,7 @@ const sampleWeddings: RealWedding[] = [
     filmId: "film-jaipur",
     excerpt: "A pink-and-white mandap, a baraat with twelve dhols and a very long night.",
     cover: photos.p21,
+    likeCount: 186,
     chapters: [
       {
         title: "The baraat",
@@ -321,6 +324,7 @@ const sampleWeddings: RealWedding[] = [
     style: "Garden",
     excerpt: "A white canopy, filter coffee at seven and vows before the heat came in.",
     cover: photos.p40,
+    likeCount: 94,
     chapters: [
       {
         title: "Under the canopy",
@@ -347,6 +351,7 @@ const sampleWeddings: RealWedding[] = [
     style: "City",
     excerpt: "A ballroom, two hundred guests and a dance floor that never quite emptied.",
     cover: photos.p06,
+    likeCount: 157,
     chapters: [
       {
         title: "The ballroom",
@@ -373,6 +378,7 @@ const sampleWeddings: RealWedding[] = [
     style: "Heritage",
     excerpt: "Fog on the lawns, shawls over sherwanis and pheras by the fire.",
     cover: photos.p44,
+    likeCount: 203,
     chapters: [
       {
         title: "Getting ready",

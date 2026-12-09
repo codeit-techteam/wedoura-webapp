@@ -12,7 +12,7 @@ import { absoluteUrl } from "@/lib/site-config";
 
 /**
  * Everything public and indexable. Deliberately absent: /demo, /login,
- * /vendor/login, /account, /saved, /styleguide, /vendor-studio, /api
+ * /vendor/login, /account, /saved, /moodboards, /styleguide, /vendor-studio, /api
  * (see robots.ts) — and every listing that is not published, which
  * listVendors guarantees.
  */

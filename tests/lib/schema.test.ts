@@ -52,6 +52,7 @@ describe("schema builders", () => {
       date: "2026-01-01",
       excerpt: "E",
       cover: photos.p24,
+      likeCount: 12,
       style: "Palace",
       chapters: [],
       credits: [],
