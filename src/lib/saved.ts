@@ -3,8 +3,10 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * The shortlist, kept on the device in localStorage. Slugs only; the /saved
- * page resolves them through the api. Shared across tabs via the storage event.
+ * The moodboard (formerly “Saved”), kept on the device in localStorage.
+ * Slugs only; /moodboards resolves them through the api. Key kept as
+ * `wedoura:saved` so existing device data is not lost. Shared across tabs
+ * via the storage event.
  */
 const KEY = "wedoura:saved";
 const EVENT = "wedoura:saved-change";
@@ -54,7 +56,7 @@ function write(next: readonly string[]) {
   try {
     window.localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
-    /* private mode or quota: the shortlist is a convenience, not critical */
+    /* private mode or quota: the moodboard is a convenience, not critical */
   }
   window.dispatchEvent(new Event(EVENT));
 }

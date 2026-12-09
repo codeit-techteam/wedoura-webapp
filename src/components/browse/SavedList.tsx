@@ -16,8 +16,8 @@ type Props = {
   cityNames: Record<string, string>;
 };
 
-/** The /saved page body: vendors and stories in tabs, bookmark = remove.
- *  Only the shortlisted slugs are fetched (by-slugs endpoints), so the page
+/** The /moodboards page body: vendors and stories in tabs, bookmark = remove.
+ *  Only the pinned slugs are fetched (by-slugs endpoints), so the page
  *  stays the same size at any vendor count. */
 export function SavedList({ cityNames }: Props) {
   const [tab] = useParamState("tab");
@@ -69,7 +69,7 @@ export function SavedList({ cityNames }: Props) {
     <div>
       <UnderlineTabs
         param="tab"
-        label="Saved"
+        label="Moodboard"
         allLabel={`Vendors (${vendorsLoading ? savedVendors.length : shownVendors.length})`}
         tabs={[{ value: "stories", label: `Stories (${storiesLoading ? savedStories.length : shownStories.length})` }]}
       />
@@ -87,7 +87,7 @@ export function SavedList({ cityNames }: Props) {
               <SkeletonCardGrid count={Math.min(savedStories.length, 6)} />
             ) : shownStories.length === 0 ? (
               <EmptyState
-                title="No stories saved yet."
+                title="No stories on your moodboard yet."
                 text="Tap the bookmark on any real wedding and it will wait for you here."
                 action={{ label: "Read real weddings", href: "/real-weddings" }}
               />
@@ -109,7 +109,7 @@ export function SavedList({ cityNames }: Props) {
             <SkeletonCardGrid count={Math.min(savedVendors.length, 8)} />
           ) : shownVendors.length === 0 ? (
             <EmptyState
-              title="Nothing saved yet."
+              title="Nothing on your moodboard yet."
               text="Tap the bookmark on any vendor and they will wait for you here."
               action={{ label: "Browse vendors", href: "/vendors" }}
             />

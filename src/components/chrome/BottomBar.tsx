@@ -10,7 +10,7 @@ const items: { href: string; label: string; icon: IconName }[] = [
   { href: "/", label: "Home", icon: "home" },
   { href: "/vendors", label: "Vendors", icon: "grid" },
   { href: "/real-weddings", label: "Real Weddings", icon: "stories" },
-  { href: "/saved", label: "Saved", icon: "bookmark" },
+  { href: "/moodboards", label: "Moodboards", icon: "bookmark" },
 ];
 
 /** Fixed bottom navigation for phones, with safe-area padding. Hidden from md up. */
@@ -39,7 +39,7 @@ export function BottomBar() {
               >
                 <span className="relative">
                   <Icon name={item.icon} size={22} className={cn(active && "[&_*]:stroke-2")} />
-                  {item.href === "/saved" && <SavedCount className="absolute -top-2 -right-3 h-4 min-w-4 bg-white" />}
+                  {item.href === "/moodboards" && <SavedCount className="absolute -top-2 -right-3 h-4 min-w-4 bg-white" />}
                 </span>
                 <span className="text-label uppercase tracking-caps">{item.label}</span>
               </Link>

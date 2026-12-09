@@ -705,6 +705,8 @@ export interface RealWedding {
   date: string; // ISO date
   excerpt: string;
   cover: Photo;
+  /** Public like total (server count later; sample data for now). */
+  likeCount: number;
   /** e.g. "Palace", "Beach", "Garden"; drives the style filter. */
   style: string;
   /** Optional film shown inside the story. */

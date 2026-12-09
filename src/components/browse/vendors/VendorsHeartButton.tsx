@@ -18,7 +18,7 @@ export function VendorsHeartButton({ slug, name, className }: Props) {
       type="button"
       className={cn("ib svb", className)}
       aria-pressed={isSaved}
-      aria-label={isSaved ? `Remove ${name} from shortlist` : `Save ${name} to shortlist`}
+      aria-label={isSaved ? `Remove ${name} from moodboard` : `Save ${name} to moodboard`}
       onClick={() => toggleSaved(slug, "vendor")}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true">

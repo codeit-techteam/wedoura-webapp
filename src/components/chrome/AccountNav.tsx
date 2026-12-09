@@ -88,11 +88,11 @@ export function AccountNav() {
           )}
           <Link
             role="menuitem"
-            href="/saved"
+            href="/moodboards"
             className="block px-4 py-2.5 font-sans text-[13px] hover:bg-sand"
             onClick={() => setOpen(false)}
           >
-            Saved
+            Moodboards
           </Link>
         </div>
       ) : null}

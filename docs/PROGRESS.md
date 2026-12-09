@@ -36,6 +36,12 @@ Update this file at the end of every session. Build order follows `docs/referenc
 
 ## Session log
 
+### 2026-12-09 · Moodboards + real-wedding like/share
+
+- Renamed user-facing “Saved” → **Moodboards**: `/moodboards` page, account menu, footer, mobile bottom bar; `/saved` redirects. Pin store key unchanged so existing device data stays.
+- Real wedding cards: bookmark (moodboard) + **Like** with public `likeCount` (data + local toggle) + **Share** (WhatsApp and share/copy).
+- `RealWedding.likeCount` on sample + seed data; lint/typecheck/tests/build pass.
+
 ### 2026-12-09 · Homepage hero match to client HTML
 
 - Hero drifted from the extracted home reference: photo had side margins, first screen used a capped `min-height`, no settle zoom.

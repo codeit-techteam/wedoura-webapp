@@ -335,6 +335,7 @@ export function generateSeedWeddings(): RealWedding[] {
       style: WEDDING_STYLES[i % WEDDING_STYLES.length],
       excerpt: "A wedding that kept its own pace, photographed as it happened.",
       cover: flatPhotos[photoStart],
+      likeCount: 40 + ((i * 17) % 200),
       chapters: [
         {
           title: "Getting ready",

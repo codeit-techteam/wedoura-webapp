@@ -372,8 +372,8 @@ export async function listGalleryPhotos(page = 1, limit = 100, category?: Catego
 export interface WeddingListParams {
   city?: string;
   style?: string;
-  /** An explicit shortlist of slugs (GET /weddings?slugs=): the saved page
-   *  asks only for what the visitor shortlisted. */
+  /** An explicit list of slugs (GET /weddings?slugs=): moodboards
+   *  asks only for what the visitor pinned. */
   slugs?: string[];
   page?: number;
   limit?: number;
@@ -596,7 +596,7 @@ export async function searchSuggestions(query: string): Promise<SearchSuggestion
 /* ------------------------------------------------- scale-safe helpers */
 
 /** Summaries for an explicit set of slugs (GET /vendors?slugs=): the saved
- *  page asks only for what the visitor shortlisted. Order follows the input;
+ *  page asks only for what the visitor pinned. Order follows the input;
  *  unknown and unpublished slugs are simply absent. */
 export async function getVendorSummariesBySlugs(slugs: string[]): Promise<VendorSummary[]> {
   const bySlug = new Map(published().map((l) => [l.slug, l]));

@@ -15,7 +15,7 @@ type Props = {
   withLabel?: boolean;
 };
 
-/** The one save button. Backed by the shared shortlist store. */
+/** The one moodboard pin. Backed by the shared moodboard store. */
 export function SaveButton({ slug, name, kind = "vendor", tone = "white", className, withLabel = false }: Props) {
   const saved = useSaved();
   const isSaved = saved.includes(kind === "story" ? `story:${slug}` : slug);
@@ -27,7 +27,7 @@ export function SaveButton({ slug, name, kind = "vendor", tone = "white", classN
         e.stopPropagation();
         toggleSaved(slug, kind);
       }}
-      aria-label={isSaved ? `Remove ${name} from saved` : `Save ${name}`}
+      aria-label={isSaved ? `Remove ${name} from moodboard` : `Save ${name} to moodboard`}
       aria-pressed={isSaved}
       className={cn(
         "tap inline-flex items-center justify-center gap-2 transition-chrome",
@@ -37,7 +37,7 @@ export function SaveButton({ slug, name, kind = "vendor", tone = "white", classN
       )}
     >
       <Icon name="bookmark" size={22} className={isSaved ? "fill-current" : ""} />
-      {withLabel && <span className="label">{isSaved ? "Saved" : "Save"}</span>}
+      {withLabel && <span className="label">{isSaved ? "On moodboard" : "Save"}</span>}
     </button>
   );
 }
