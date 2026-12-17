@@ -1,0 +1,288 @@
+/**
+ * Nest /v1 implementations for the public reads wired in api.ts.
+ * Only imported when API_URL is set.
+ */
+import { permanentRedirect } from "next/navigation";
+import type {
+  Category,
+  CategorySlug,
+  City,
+  Paged,
+  VendorDetail,
+  VendorSummary,
+} from "@/data/types";
+import { backendGet, backendGetSoft, BackendHttpError } from "@/lib/backend";
+
+export type RemoteVendorListParams = {
+  q?: string;
+  category?: CategorySlug | string;
+  city?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  styles?: string[];
+  travels?: boolean;
+  featuredOnly?: boolean;
+  sort?: string;
+  page?: number;
+  limit?: number;
+  fields?: Record<string, string>;
+};
+
+export type RemoteCategoryWithCount = Category & { count: number };
+export type RemoteCityWithCount = City & { count: number };
+export type RemoteCategoryCityPair = {
+  category: CategorySlug;
+  categoryName: string;
+  city: string;
+  cityName: string;
+  count: number;
+};
+export type RemoteSearchSuggestions = {
+  vendors: { slug: string; name: string; cityName: string; category: CategorySlug }[];
+  cities: { slug: string; name: string }[];
+  categories: { slug: string; name: string }[];
+};
+
+type HomePayload = {
+  categoryGroups: {
+    group: string;
+    categories: { slug: string; name: string; shortName: string; icon: string }[];
+  }[];
+  cities: { slug: string; name: string; state: string }[];
+  citiesWithCounts: { slug: string; name: string; count: number }[];
+  categoriesWithCounts: { slug: string; name: string; count: number; shortName: string }[];
+  featured: VendorSummary[];
+  featuredTabs: { slug: string; label: string }[];
+};
+
+type VendorListValue = {
+  items: VendorSummary[];
+  total: number;
+  page: number;
+  pageCount: number;
+  counts: {
+    categories: { slug: string; name: string; count: number }[];
+    cities: { slug: string; name: string; count: number }[];
+    categoryCityPairs: {
+      category: string;
+      categoryName: string;
+      city: string;
+      cityName: string;
+      count: number;
+    }[];
+  };
+};
+
+type ProfileValue = VendorDetail | { redirectTo: string };
+
+const EMPTY_COUNTS: VendorListValue["counts"] = {
+  categories: [],
+  cities: [],
+  categoryCityPairs: [],
+};
+
+let categoriesCache: Category[] | null = null;
+let citiesCache: City[] | null = null;
+
+async function loadCategories(): Promise<Category[]> {
+  if (!categoriesCache) {
+    const rows = await backendGetSoft<Category[]>("categories", []);
+    categoriesCache = rows.map((c) => ({
+      ...c,
+      slug: c.slug as CategorySlug,
+    }));
+  }
+  return categoriesCache;
+}
+
+async function loadCities(): Promise<City[]> {
+  if (!citiesCache) {
+    citiesCache = await backendGetSoft<City[]>("cities", []);
+  }
+  return citiesCache;
+}
+
+async function vendorCounts(): Promise<VendorListValue["counts"]> {
+  const page = await backendGetSoft<VendorListValue>(
+    "vendors",
+    { items: [], total: 0, page: 1, pageCount: 1, counts: EMPTY_COUNTS },
+    { limit: 1, page: 1 },
+  );
+  return page.counts ?? EMPTY_COUNTS;
+}
+
+export async function remoteListVendors(
+  params: RemoteVendorListParams = {},
+): Promise<Paged<VendorSummary>> {
+  const query: Record<string, string | number | boolean | undefined> = {
+    q: params.q,
+    category: params.category,
+    city: params.city,
+    minPrice: params.minPrice,
+    maxPrice: params.maxPrice,
+    travels: params.travels === true ? "1" : params.travels === false ? "0" : undefined,
+    featuredOnly: params.featuredOnly ? "1" : undefined,
+    sort: params.sort,
+    page: params.page ?? 1,
+    limit: params.limit ?? 24,
+  };
+  if (params.styles?.length) query.styles = params.styles.join(",");
+  if (params.fields) {
+    for (const [key, value] of Object.entries(params.fields)) {
+      if (value) query[key] = value;
+    }
+  }
+  const value = await backendGetSoft<VendorListValue>(
+    "vendors",
+    { items: [], total: 0, page: 1, pageCount: 1, counts: EMPTY_COUNTS },
+    query,
+  );
+  return {
+    items: value.items as VendorSummary[],
+    total: value.total,
+    page: value.page,
+    pageCount: value.pageCount,
+  };
+}
+
+export async function remoteGetVendor(slug: string): Promise<VendorDetail | undefined> {
+  try {
+    const value = await backendGet<ProfileValue>(`vendors/${encodeURIComponent(slug)}`);
+    if (value && typeof value === "object" && "redirectTo" in value && value.redirectTo) {
+      permanentRedirect(`/vendors/${value.redirectTo}`);
+    }
+    return value as VendorDetail;
+  } catch (err) {
+    if (err instanceof BackendHttpError) {
+      if (err.status === 404 || err.code === "not_found") return undefined;
+      if (err.status >= 500 || err.code === "timeout" || err.code === "network_error") {
+        console.warn(`[api] soft-fail GET vendors/${slug}: ${err.code}`);
+        return undefined;
+      }
+    }
+    throw err;
+  }
+}
+
+export async function remoteGetVenue(slug: string): Promise<VendorDetail | undefined> {
+  const vendor = await remoteGetVendor(slug);
+  if (!vendor || vendor.category !== "venues") return undefined;
+  return vendor;
+}
+
+export async function remoteListFeatured(
+  category?: CategorySlug | string,
+  limit = 6,
+): Promise<VendorSummary[]> {
+  const home = await backendGetSoft<HomePayload>(
+    "home",
+    {
+      categoryGroups: [],
+      cities: [],
+      citiesWithCounts: [],
+      categoriesWithCounts: [],
+      featured: [],
+      featuredTabs: [],
+    },
+    { featuredLimit: limit },
+  );
+  const items = home.featured as VendorSummary[];
+  if (!category) return items.slice(0, limit);
+  return items.filter((v) => v.category === category).slice(0, limit);
+}
+
+export async function remoteListSimilar(slug: string, limit = 4): Promise<VendorSummary[]> {
+  return backendGetSoft<VendorSummary[]>(
+    `vendors/${encodeURIComponent(slug)}/similar`,
+    [],
+    { limit },
+  );
+}
+
+export async function remoteListCategoriesWithCounts(): Promise<RemoteCategoryWithCount[]> {
+  const [cats, counts] = await Promise.all([loadCategories(), vendorCounts()]);
+  const bySlug = new Map(counts.categories.map((c) => [c.slug, c.count]));
+  return cats
+    .map((c) => ({ ...c, count: bySlug.get(c.slug) ?? 0 }))
+    .filter((c) => c.count > 0);
+}
+
+export async function remoteListCitiesWithCounts(): Promise<RemoteCityWithCount[]> {
+  const [cits, counts] = await Promise.all([loadCities(), vendorCounts()]);
+  const bySlug = new Map(counts.cities.map((c) => [c.slug, c.count]));
+  return cits
+    .map((c) => ({ ...c, count: bySlug.get(c.slug) ?? 0 }))
+    .filter((c) => c.count > 0);
+}
+
+export async function remoteGetCategory(slug: string): Promise<Category | undefined> {
+  return (await loadCategories()).find((c) => c.slug === slug);
+}
+
+export async function remoteListAllCategories(): Promise<Category[]> {
+  return loadCategories();
+}
+
+export async function remoteListCategoryGroups(): Promise<{ group: string; categories: Category[] }[]> {
+  const cats = await loadCategories();
+  const groups: { group: string; categories: Category[] }[] = [];
+  for (const category of cats) {
+    const existing = groups.find((g) => g.group === category.group);
+    if (existing) existing.categories.push(category);
+    else groups.push({ group: category.group, categories: [category] });
+  }
+  return groups;
+}
+
+export async function remoteListAllCities(): Promise<City[]> {
+  return loadCities();
+}
+
+export async function remoteSearchSuggestions(query: string): Promise<RemoteSearchSuggestions> {
+  const value = await backendGetSoft<{
+    vendors: { slug: string; name: string; cityName: string; category: string }[];
+    cities: { slug: string; name: string }[];
+    categories: { slug: string; name: string }[];
+  }>("search", { vendors: [], cities: [], categories: [] }, { q: query });
+  return {
+    vendors: value.vendors.map((v) => ({
+      ...v,
+      category: v.category as CategorySlug,
+    })),
+    cities: value.cities,
+    categories: value.categories,
+  };
+}
+
+export async function remoteGetVendorSummariesBySlugs(slugs: string[]): Promise<VendorSummary[]> {
+  if (slugs.length === 0) return [];
+  // API max 30 per call; chunk if needed.
+  const out: VendorSummary[] = [];
+  for (let i = 0; i < slugs.length; i += 30) {
+    const chunk = slugs.slice(i, i + 30);
+    const items = await backendGetSoft<VendorSummary[]>("vendors/by-slugs", [], {
+      slugs: chunk.join(","),
+    });
+    out.push(...(items as VendorSummary[]));
+  }
+  // Preserve request order across chunks.
+  const bySlug = new Map(out.map((v) => [v.slug, v]));
+  return slugs.map((s) => bySlug.get(s)).filter((v): v is VendorSummary => Boolean(v));
+}
+
+export async function remoteListCategoryCityPairs(): Promise<RemoteCategoryCityPair[]> {
+  const counts = await vendorCounts();
+  return counts.categoryCityPairs.map((p) => ({
+    category: p.category as CategorySlug,
+    categoryName: p.categoryName,
+    city: p.city,
+    cityName: p.cityName,
+    count: p.count,
+  }));
+}
+
+export async function remoteListSitemapVendors(): Promise<
+  { slug: string; category: string; updatedAt: string }[]
+> {
+  return backendGetSoft("sitemap/vendors", []);
+}

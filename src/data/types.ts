@@ -359,7 +359,10 @@ export type InquirySource =
   | "vendor_profile"
   | "venue_profile"
   | "shortlist"
-  | "package_book";
+  | "package_book"
+  | "directory"
+  | "listing"
+  | "compare";
 
 /**
  * One couple enquiry against a listing. Only form submissions appear —

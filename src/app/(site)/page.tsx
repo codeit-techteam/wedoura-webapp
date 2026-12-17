@@ -94,7 +94,9 @@ export default async function HomePage() {
       <HomeVendors vendors={featured} tabs={vendorTabs} />
 
       {/* 9 · Planning help form */}
-      <HomePlan />
+      <HomePlan
+        cities={cities.map((c) => ({ value: c.slug, label: c.name }))}
+      />
 
       {/* 10 · Three worlds */}
       <HomeWorlds />

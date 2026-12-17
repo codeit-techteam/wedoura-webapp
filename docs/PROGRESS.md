@@ -36,6 +36,25 @@ Update this file at the end of every session. Build order follows `docs/referenc
 
 ## Session log
 
+### 2026-12-17 · Connected E2E proof
+
+- Playwright suite `npm run e2e:connected` (devDependency). Tagline proof via `web:set-listing-tagline` (index refresh needs API restart or ≤2 min).
+- Verified: Home, Find vendors filters/category×city, search, vendor+venue (360), shortlist by-slugs, sitemap, forms good/bad, 100 page loads no 429, forms burst hits 429, API-down no stack traces, empty `API_URL` sample mode.
+
+### 2026-12-17 · Deploy prep: server key + soft API fetches
+
+- `WEBSITE_SERVER_KEY` (server-only) sent as `X-Wedoura-Server` on every Nest call; never from the browser.
+- GETs abort after 8s and soft-fail (empty lists) so a slow Cloud Run does not fail the Vercel build.
+- `.env.example` documents `API_URL` + `WEBSITE_SERVER_KEY`.
+
+### 2026-12-17 · Connect Home / Find vendors / profiles / forms to Nest `/v1`
+
+- Server-only `API_URL` (`.env.local` / `.env.example`). Empty → sample data as before.
+- `api.ts` switches home, search, categories/cities, vendor list/detail/similar/by-slugs/sitemap to Nest when set; `revalidate: 60` + tags `vendors`, `catalogue`. No demo overlay / DemoVendorCards / WEDOURA_SEED reads for those surfaces when remote.
+- Forms: `/api/enquiries`, `/api/planning-requests`, `/api/newsletter` forward to Nest with visitor `X-Forwarded-For`; honeypot field on each form; field errors shown next to inputs.
+- Frontend notes: Find Enquire source `listing`; unknown slug → 404; venue similar rail shown; planning cities from API + contract budget bands.
+- Lint, typecheck, tests, build pass (with API running when `API_URL` is set).
+
 ### 2026-12-09 · Moodboards + real-wedding like/share
 
 - Renamed user-facing “Saved” → **Moodboards**: `/moodboards` page, account menu, footer, mobile bottom bar; `/saved` redirects. Pin store key unchanged so existing device data stays.

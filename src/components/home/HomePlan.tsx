@@ -1,8 +1,12 @@
 import Image from "next/image";
 import { PlanningHelpForm } from "@/components/home/PlanningHelpForm";
 
+type Props = {
+  cities: { value: string; label: string }[];
+};
+
 /** Planning help band — matches the home HTML `.plan` split layout. */
-export function HomePlan() {
+export function HomePlan({ cities }: Props) {
   return (
     <section
       id="plan"
@@ -31,7 +35,7 @@ export function HomePlan() {
           Share your date, city and budget, and our planning team will send you vendors that fit, within a
           day.
         </p>
-        <PlanningHelpForm />
+        <PlanningHelpForm cities={cities} />
       </div>
     </section>
   );

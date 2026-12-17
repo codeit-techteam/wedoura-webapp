@@ -3,12 +3,13 @@ import { notFound } from "next/navigation";
 import { DemoPublicProfile } from "@/components/profile/DemoPublicProfile";
 import { VenueProfile } from "@/components/profile/VenueProfile";
 import { JsonLd } from "@/components/seo/JsonLd";
+import { isRemoteApi } from "@/lib/api-config";
 import { getVenue, listAllCategories, listAllCities, listSimilar, listVendors } from "@/lib/api";
 import { breadcrumbSchema, vendorSchema } from "@/lib/schema";
 import { pageMeta } from "@/lib/seo";
 
 export async function generateStaticParams() {
-  // Published venues only; unpublished profiles 404.
+  if (isRemoteApi()) return [];
   const { items } = await listVendors({ category: "venues", limit: 10000 });
   return items.map((v) => ({ slug: v.slug }));
 }
@@ -35,6 +36,9 @@ export default async function VenuePage({ params }: PageProps<"/venues/[slug]">)
     listAllCategories(),
     listAllCities(),
   ]);
+
+  const profile = <VenueProfile vendor={venue} similar={similar} />;
+
   return (
     <>
       <JsonLd
@@ -47,15 +51,18 @@ export default async function VenuePage({ params }: PageProps<"/venues/[slug]">)
           ]),
         ]}
       />
-      {/* Store overlay so a venue-category demo listing's studio edits show live. */}
-      <DemoPublicProfile
-        slug={slug}
-        surface="venue"
-        categories={categories.map(({ slug: s, name, fields }) => ({ slug: s, name, fields }))}
-        cities={cities.map(({ slug: s, name }) => ({ slug: s, name }))}
-        similar={similar}
-        fallback={<VenueProfile vendor={venue} similar={similar} />}
-      />
+      {isRemoteApi() ? (
+        profile
+      ) : (
+        <DemoPublicProfile
+          slug={slug}
+          surface="venue"
+          categories={categories.map(({ slug: s, name, fields }) => ({ slug: s, name, fields }))}
+          cities={cities.map(({ slug: s, name }) => ({ slug: s, name }))}
+          similar={similar}
+          fallback={profile}
+        />
+      )}
     </>
   );
 }

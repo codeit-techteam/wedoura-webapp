@@ -19,6 +19,7 @@ import {
   listCitiesWithCounts,
   listVendors,
 } from "@/lib/api";
+import { isRemoteApi } from "@/lib/api-config";
 import { patchedHref, type ParamRecord } from "@/lib/url";
 
 const PAGE = 6;
@@ -331,11 +332,13 @@ export async function VendorBrowse({
               )}
             </VendorsReveal>
 
-            <DemoListings
-              category={activeCategorySlug}
-              city={activeCitySlug}
-              excludeSlugs={result.items.map((v) => v.slug)}
-            />
+            {isRemoteApi() ? null : (
+              <DemoListings
+                category={activeCategorySlug}
+                city={activeCitySlug}
+                excludeSlugs={result.items.map((v) => v.slug)}
+              />
+            )}
 
             {result.total > result.items.length ? (
               <div className="morew">

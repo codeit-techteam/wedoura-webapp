@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { VendorBrowse } from "@/components/browse/VendorBrowse";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { getCategory, listAllCities, listCategoryCityPairs } from "@/lib/api";
+import { isRemoteApi } from "@/lib/api-config";
 import { breadcrumbSchema } from "@/lib/schema";
 import { pageMeta } from "@/lib/seo";
 import { pickParams } from "@/lib/url";
@@ -15,6 +16,8 @@ import { pickParams } from "@/lib/url";
  */
 
 export async function generateStaticParams() {
+  // With API_URL, pairs are resolved on demand (needs a live API at request time).
+  if (isRemoteApi()) return [];
   const pairs = await listCategoryCityPairs();
   return pairs.map((p) => ({ slug: p.category, city: p.city }));
 }

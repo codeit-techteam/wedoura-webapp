@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import type { InquirySource } from "@/data/types";
 
 export interface EnquiryTarget {
   slug: string;
@@ -8,7 +9,10 @@ export interface EnquiryTarget {
 }
 
 export interface EnquiryContextValue {
-  openEnquiry: (targets: EnquiryTarget | EnquiryTarget[]) => void;
+  openEnquiry: (
+    targets: EnquiryTarget | EnquiryTarget[],
+    source?: InquirySource,
+  ) => void;
 }
 
 export const EnquiryContext = createContext<EnquiryContextValue | null>(null);

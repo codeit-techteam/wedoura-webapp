@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { useFocusTrap } from "@/lib/focus-trap";
 import { getCoupleEmail } from "@/lib/couple-auth";
-import { createInquiry } from "@/lib/vendor-api";
+import type { InquirySource } from "@/data/types";
+import { submitEnquiry } from "@/lib/forms-client";
 import type { EnquiryTarget } from "./enquiry-context";
 
 function getMonthOptions(): { value: string; label: string }[] {
@@ -35,16 +36,21 @@ const QUICK_PROMPTS = [
 
 interface Props {
   targets: EnquiryTarget[];
+  /** Find-vendors single card → listing; shortlist → shortlist. */
+  source?: InquirySource;
   onClose: () => void;
 }
 
 type FormState = "idle" | "submitting" | "success" | "error";
 
 /** Right-side enquiry drawer for the vendors directory. */
-export function EnquiryDrawer({ targets, onClose }: Props) {
+export function EnquiryDrawer({ targets, source = "listing", onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const monthOptions = getMonthOptions();
   const open = targets.length > 0;
+  const [honeypot, setHoneypot] = useState("");
+  const [cityError, setCityError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   useFocusTrap(ref, open);
 
@@ -92,26 +98,36 @@ export function EnquiryDrawer({ targets, onClose }: Props) {
     e.preventDefault();
     if (!validate()) return;
     setFormState("submitting");
-    try {
-      await Promise.all(
-        targets.map((t) =>
-          createInquiry({
-            vendorSlug: t.slug,
-            name: name.trim(),
-            whatsapp: whatsapp.replace(/\D/g, ""),
-            city: city.trim(),
-            message: message.trim() || "Shortlist enquiry from Wedoura.",
-            weddingMonth: weddingMonth || undefined,
-            guests: guests ? Number(guests) : undefined,
-            source: "shortlist",
-            coupleEmail: getCoupleEmail() ?? undefined,
-          }),
-        ),
-      );
-      setFormState("success");
-    } catch {
+    setFieldErrors({});
+    setCityError("");
+    const results = await Promise.all(
+      targets.map((t) =>
+        submitEnquiry({
+          vendorSlug: t.slug,
+          name: name.trim(),
+          whatsapp: whatsapp.replace(/\D/g, ""),
+          city: city.trim(),
+          message: message.trim(),
+          weddingMonth: weddingMonth || undefined,
+          guests: guests ? Number(guests) : undefined,
+          source: targets.length > 1 ? "shortlist" : source,
+          coupleEmail: getCoupleEmail() ?? undefined,
+          company: honeypot,
+        }),
+      ),
+    );
+    const failed = results.find((r) => !r.ok);
+    if (failed && !failed.ok) {
+      if (failed.fields) {
+        setFieldErrors(failed.fields);
+        if (failed.fields.name) setNameError(failed.fields.name);
+        if (failed.fields.whatsapp) setPhoneError(failed.fields.whatsapp);
+        if (failed.fields.city) setCityError(failed.fields.city);
+      }
       setFormState("error");
+      return;
     }
+    setFormState("success");
   }
 
   function handleClose() {
@@ -124,6 +140,9 @@ export function EnquiryDrawer({ targets, onClose }: Props) {
       setMessage("");
       setNameError("");
       setPhoneError("");
+      setCityError("");
+      setFieldErrors({});
+      setHoneypot("");
       setFormState("idle");
     }, 300);
     onClose();
@@ -175,6 +194,20 @@ export function EnquiryDrawer({ targets, onClose }: Props) {
                 )}
 
                 <form className="eqf" id="eqF" onSubmit={handleSubmit} noValidate>
+                  <div
+                    aria-hidden="true"
+                    style={{ position: "absolute", left: "-10000px", top: "auto", width: 1, height: 1, overflow: "hidden" }}
+                  >
+                    <label>
+                      Company
+                      <input
+                        tabIndex={-1}
+                        autoComplete="off"
+                        value={honeypot}
+                        onChange={(e) => setHoneypot(e.target.value)}
+                      />
+                    </label>
+                  </div>
                   <div className="row2">
                     <label className={cn("bf", nameError && "bad")}>
                       <span>Your names</span>
@@ -201,6 +234,8 @@ export function EnquiryDrawer({ targets, onClose }: Props) {
                   </div>
                   {nameError ? <p className="berr">{nameError}</p> : null}
                   {phoneError ? <p className="berr">{phoneError}</p> : null}
+                  {cityError ? <p className="berr">{cityError}</p> : null}
+                  {fieldErrors.message ? <p className="berr">{fieldErrors.message}</p> : null}
 
                   <div className="row2">
                     <label className="bf">
