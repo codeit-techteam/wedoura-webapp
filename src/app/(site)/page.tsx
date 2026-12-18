@@ -24,6 +24,8 @@ import {
 import { pageMeta } from "@/lib/seo";
 import type { Metadata } from "next";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   ...pageMeta({
     title: "Luxury wedding vendors, venues and honeymoons in India",

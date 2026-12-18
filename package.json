@@ -15,7 +15,8 @@
     "photos": "node scripts/photos.mjs",
     "extract-reference": "node scripts/extract-reference.mjs",
     "screenshots": "node scripts/screenshots.mjs",
-    "e2e:connected": "node scripts/e2e-connected.mjs"
+    "e2e:connected": "node scripts/e2e-connected.mjs",
+    "e2e:vendor-auth": "node scripts/e2e-vendor-auth.mjs"
   },
   "dependencies": {
     "@photo-sphere-viewer/autorotate-plugin": "^5.15.1",

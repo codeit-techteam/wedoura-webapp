@@ -8,6 +8,8 @@ import { getCategory, getVendor, isKnownVendorSlug, listAllCategories, listAllCi
 import { breadcrumbSchema, vendorSchema } from "@/lib/schema";
 import { pageMeta } from "@/lib/seo";
 
+export const dynamic = "force-dynamic";
+
 export async function generateStaticParams() {
   // Published, non-venue listings only; unpublished profiles 404.
   // Skip at build when API_URL is set (dynamic at request time).

@@ -34,7 +34,12 @@ const nextConfig: NextConfig = {
     // here when the real backend/CDN exists.
     qualities: [60, 75, 90],
     formats: ["image/avif", "image/webp"],
-    remotePatterns: [{ protocol: "https", hostname: "img.youtube.com", pathname: "/vi/**" }],
+    remotePatterns: [
+      { protocol: "https", hostname: "img.youtube.com", pathname: "/vi/**" },
+      { protocol: "https", hostname: "storage.googleapis.com", pathname: "/wedoura-media/**" },
+      { protocol: "https", hostname: "wedoura-media.storage.googleapis.com", pathname: "/**" },
+      { protocol: "https", hostname: "firebasestorage.googleapis.com", pathname: "/v0/b/**" },
+    ],
   },
   async redirects() {
     return [

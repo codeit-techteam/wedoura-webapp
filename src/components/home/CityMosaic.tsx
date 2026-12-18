@@ -27,7 +27,7 @@ function sortCities(cities: (City & { count?: number })[]) {
 
 /** One grid: five uneven tiles and a full-width Delhi band with enough height for landscape covers. */
 export function CityMosaic({ cities }: Props) {
-  const ordered = sortCities(cities);
+  const ordered = sortCities(cities.filter((c) => Boolean(c.cover)));
 
   return (
     <ul
@@ -35,6 +35,7 @@ export function CityMosaic({ cities }: Props) {
       aria-label="Cities"
     >
       {ordered.map((city, i) => {
+        if (!city.cover) return null;
         const wide = city.slug === "delhi";
         const tile = (
           <PhotoTile

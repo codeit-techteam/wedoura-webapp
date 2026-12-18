@@ -13,11 +13,10 @@ import {
   budgetToRange,
   listAllCategories,
   listAllCities,
-  listCategoriesWithCounts,
-  listCategoryCityPairs,
   listCategoryGroups,
-  listCitiesWithCounts,
-  listVendors,
+  listVendorsWithCounts,
+  type CategoryWithCount,
+  type VendorFacetCounts,
 } from "@/lib/api";
 import { isRemoteApi } from "@/lib/api-config";
 import { patchedHref, type ParamRecord } from "@/lib/url";
@@ -45,9 +44,8 @@ export async function VendorBrowse({
   intro,
   clearPathname,
 }: VendorBrowseProps) {
-  const [categories, cities, allCities, categoryGroups] = await Promise.all([
-    listCategoriesWithCounts(),
-    listCitiesWithCounts(),
+  const [allCategories, allCities, categoryGroups] = await Promise.all([
+    listAllCategories(),
     listAllCities(),
     listCategoryGroups(),
   ]);
@@ -55,7 +53,7 @@ export async function VendorBrowse({
   const activeCategorySlug = pinned.category ?? params.category;
   const activeCitySlug = pinned.city ?? params.city;
 
-  const activeCategory = categories.find((c) => c.slug === activeCategorySlug);
+  const activeCategory = allCategories.find((c) => c.slug === activeCategorySlug);
   const fieldDefs = activeCategory?.fields.filter((f) => f.filterable && f.options?.length) ?? [];
   const fieldKeys = fieldDefs.map((f) => f.key);
 
@@ -65,7 +63,7 @@ export async function VendorBrowse({
   const fields: Record<string, string> = {};
   for (const key of fieldKeys) if (params[key]) fields[key] = params[key];
 
-  const result = await listVendors({
+  const result = await listVendorsWithCounts({
     q: params.q,
     category: activeCategorySlug,
     city: activeCitySlug,
@@ -78,6 +76,11 @@ export async function VendorBrowse({
     limit: shown,
     fields,
   });
+
+  const catCountBySlug = new Map(result.counts.categories.map((c) => [c.slug, c.count]));
+  const categories: CategoryWithCount[] = allCategories
+    .map((c) => ({ ...c, count: catCountBySlug.get(c.slug) ?? 0 }))
+    .filter((c) => c.count > 0 || c.slug === activeCategorySlug);
 
   const view = params.view === "grid" ? "grid" : "list";
 
@@ -116,15 +119,15 @@ export async function VendorBrowse({
     }
   }
 
-  let comboLinks: Awaited<ReturnType<typeof listCategoryCityPairs>> = [];
+  let comboLinks: VendorFacetCounts["categoryCityPairs"] = [];
   let comboLabel = "";
   if (pinned.category && pinned.city) {
-    comboLinks = (await listCategoryCityPairs()).filter(
+    comboLinks = result.counts.categoryCityPairs.filter(
       (p) => p.category === pinned.category && p.city !== pinned.city,
     );
     comboLabel = "The same category in other cities";
   } else if (!pinned.category && !pinned.city && Boolean(params.category) !== Boolean(params.city)) {
-    comboLinks = (await listCategoryCityPairs()).filter((p) =>
+    comboLinks = result.counts.categoryCityPairs.filter((p) =>
       params.category ? p.category === params.category : p.city === params.city,
     );
     comboLabel = params.category ? "This category by city" : "This city by category";
@@ -133,9 +136,7 @@ export async function VendorBrowse({
   const crumbCityName = activeCitySlug
     ? allCities.find((c) => c.slug === activeCitySlug)?.name
     : undefined;
-  const locationTag = activeCitySlug
-    ? (cities.find((c) => c.slug === activeCitySlug)?.name ?? crumbCityName ?? "")
-    : null;
+  const locationTag = crumbCityName ?? (activeCitySlug ? activeCitySlug : null);
 
   const noun = activeCategory
     ? activeCategory.name.toLowerCase()
@@ -221,7 +222,11 @@ export async function VendorBrowse({
               {comboLinks.map((pair) => (
                 <li key={`${pair.category}-${pair.city}`}>
                   <Link
-                    href={`/vendors/${pair.category}/${pair.city}`}
+                    href={patchedHref(`/vendors/${pair.category}/${pair.city}`, params, {
+                      category: null,
+                      city: null,
+                      show: null,
+                    })}
                     className="link-draw inline-flex tap items-center text-body text-mute transition-chrome hover:text-ink"
                   >
                     {params.category || pinned.category ? pair.cityName : pair.categoryName}

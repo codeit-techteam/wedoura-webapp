@@ -146,15 +146,24 @@ export interface VendorListParams {
   fields?: Record<string, string>;
 }
 
-export async function listVendors(params: VendorListParams = {}): Promise<Paged<VendorSummary>> {
-  if (isRemoteApi()) return remote.remoteListVendors(params);
+export type VendorFacetCounts = {
+  categories: { slug: string; name: string; count: number }[];
+  cities: { slug: string; name: string; count: number }[];
+  categoryCityPairs: {
+    category: string;
+    categoryName: string;
+    city: string;
+    cityName: string;
+    count: number;
+  }[];
+};
 
+function filterPublishedLocal(params: VendorListParams): VendorListing[] {
   const q = params.q?.trim().toLowerCase();
   const priced = params.minPrice !== undefined || params.maxPrice !== undefined;
-
   const styleNeed = (params.styles ?? []).map((s) => s.trim().toLowerCase()).filter(Boolean);
 
-  let result = published().filter((l) => {
+  return published().filter((l) => {
     if (params.category && l.category !== params.category) return false;
     if (params.city && l.baseCity !== params.city && !l.citiesServed.includes(params.city)) return false;
     if (params.featuredOnly && !l.featured) return false;
@@ -199,8 +208,14 @@ export async function listVendors(params: VendorListParams = {}): Promise<Paged<
     }
     return true;
   });
+}
 
-  result = [...result];
+export async function listVendorsWithCounts(
+  params: VendorListParams = {},
+): Promise<Paged<VendorSummary> & { counts: VendorFacetCounts }> {
+  if (isRemoteApi()) return remote.remoteListVendorsWithCounts(params);
+
+  const result = [...filterPublishedLocal(params)];
   const price = (l: VendorListing) =>
     l.priceUnit === "on_request" || l.startingPriceINR === undefined ? Number.MAX_SAFE_INTEGER : l.startingPriceINR;
   if (params.sort === "price-asc") result.sort((a, b) => price(a) - price(b));
@@ -216,7 +231,49 @@ export async function listVendors(params: VendorListParams = {}): Promise<Paged<
   else result.sort(byFeatured);
 
   const paged = paginate(result, params.page, params.limit);
-  return { ...paged, items: paged.items.map(toSummary) };
+
+  const catBase = filterPublishedLocal({ ...params, category: undefined, fields: undefined });
+  const cityBase = filterPublishedLocal({ ...params, city: undefined });
+  const pairBase = params.category ? cityBase : catBase;
+
+  const catCounts = categories
+    .map((c) => ({ slug: c.slug, name: c.name, count: catBase.filter((l) => l.category === c.slug).length }))
+    .filter((c) => c.count > 0);
+  const cityCounts = cities
+    .map((c) => ({
+      slug: c.slug,
+      name: c.name,
+      count: cityBase.filter((l) => l.baseCity === c.slug || l.citiesServed.includes(c.slug)).length,
+    }))
+    .filter((c) => c.count > 0);
+  const pairs: VendorFacetCounts["categoryCityPairs"] = [];
+  for (const cat of categories) {
+    for (const city of cities) {
+      const count = pairBase.filter(
+        (l) => l.category === cat.slug && (l.baseCity === city.slug || l.citiesServed.includes(city.slug)),
+      ).length;
+      if (count > 0) {
+        pairs.push({
+          category: cat.slug,
+          categoryName: cat.name,
+          city: city.slug,
+          cityName: city.name,
+          count,
+        });
+      }
+    }
+  }
+
+  return {
+    ...paged,
+    items: paged.items.map(toSummary),
+    counts: { categories: catCounts, cities: cityCounts, categoryCityPairs: pairs },
+  };
+}
+
+export async function listVendors(params: VendorListParams = {}): Promise<Paged<VendorSummary>> {
+  const { items, total, page, pageCount } = await listVendorsWithCounts(params);
+  return { items, total, page, pageCount };
 }
 
 export async function getVendor(slug: string): Promise<VendorDetail | undefined> {

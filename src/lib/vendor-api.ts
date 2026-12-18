@@ -356,6 +356,11 @@ export async function login(emailRaw: string, password: string): Promise<Result<
 
 /** POST /auth/logout */
 export async function logout(): Promise<void> {
+  try {
+    await fetch("/api/auth/sign-out", { method: "POST" });
+  } catch {
+    /* sample mode still clears the local session */
+  }
   writeDb({ ...readDb(), sessionAccountId: null });
 }
 

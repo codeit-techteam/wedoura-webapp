@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { VendorSignupForm } from "@/components/profile/VendorSignupForm";
 import { listAllCategories, listAllCities, listFeatured } from "@/lib/api";
+import { isRemoteApi } from "@/lib/api-config";
 import { pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
@@ -24,6 +25,7 @@ export default async function ListYourBusinessPage() {
         categories={categories.map((c) => ({ value: c.slug, label: c.name }))}
         cities={cities.map((c) => ({ value: c.slug, label: c.name }))}
         previewImage={previewImage}
+        remote={isRemoteApi()}
       />
     </main>
   );

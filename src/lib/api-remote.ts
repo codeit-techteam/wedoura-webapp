@@ -111,9 +111,9 @@ async function vendorCounts(): Promise<VendorListValue["counts"]> {
   return page.counts ?? EMPTY_COUNTS;
 }
 
-export async function remoteListVendors(
+export async function remoteListVendorsWithCounts(
   params: RemoteVendorListParams = {},
-): Promise<Paged<VendorSummary>> {
+): Promise<Paged<VendorSummary> & { counts: VendorListValue["counts"] }> {
   const query: Record<string, string | number | boolean | undefined> = {
     q: params.q,
     category: params.category,
@@ -142,7 +142,15 @@ export async function remoteListVendors(
     total: value.total,
     page: value.page,
     pageCount: value.pageCount,
+    counts: value.counts ?? EMPTY_COUNTS,
   };
+}
+
+export async function remoteListVendors(
+  params: RemoteVendorListParams = {},
+): Promise<Paged<VendorSummary>> {
+  const { items, total, page, pageCount } = await remoteListVendorsWithCounts(params);
+  return { items, total, page, pageCount };
 }
 
 export async function remoteGetVendor(slug: string): Promise<VendorDetail | undefined> {

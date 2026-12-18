@@ -8,6 +8,8 @@ import { getVenue, listAllCategories, listAllCities, listSimilar, listVendors } 
 import { breadcrumbSchema, vendorSchema } from "@/lib/schema";
 import { pageMeta } from "@/lib/seo";
 
+export const dynamic = "force-dynamic";
+
 export async function generateStaticParams() {
   if (isRemoteApi()) return [];
   const { items } = await listVendors({ category: "venues", limit: 10000 });

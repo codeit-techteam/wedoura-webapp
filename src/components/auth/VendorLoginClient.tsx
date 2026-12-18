@@ -1,12 +1,47 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { LoginCard } from "@/components/auth/LoginCard";
 import { LoginShell } from "@/components/auth/LoginShell";
 import { DEMO_EMAIL, DEMO_PASSWORD } from "@/lib/demo-credentials";
 import { login } from "@/lib/vendor-api";
+import { vendorForgotPasswordRemote, vendorSignInRemote } from "@/lib/vendor-auth-client";
 
-export function VendorLoginClient() {
+function loginHint(code?: string) {
+  if (code === "no_account") {
+    return (
+      <>
+        No account for this email. <Link href="/list-your-business">List your business</Link>
+      </>
+    );
+  }
+  if (code === "couple_account") {
+    return (
+      <>
+        This is a couple account. <Link href="/login">Couple sign-in</Link>
+      </>
+    );
+  }
+  if (code === "no_website_account") {
+    return (
+      <>
+        This login is from the old app. <Link href="/list-your-business">Apply on List your business</Link>
+      </>
+    );
+  }
+  return null;
+}
+
+function safeNext(raw: string | null): string {
+  if (!raw || !raw.startsWith("/vendor-studio")) return "/vendor-studio";
+  return raw;
+}
+
+export function VendorLoginClient({ remote }: { remote: boolean }) {
+  const params = useSearchParams();
+  const next = safeNext(params.get("next"));
+
   return (
     <LoginShell
       imageSrc="/ref/vendor-login/image-01.webp"
@@ -23,12 +58,31 @@ export function VendorLoginClient() {
         }
         lead="Log in to see your enquiries, profile and photos."
         emailPlaceholder="studio@example.com"
-        demoHint={`Demo: ${DEMO_EMAIL} / ${DEMO_PASSWORD}`}
+        demoHint={remote ? "" : `Demo: ${DEMO_EMAIL} / ${DEMO_PASSWORD}`}
         successMessage="Taking you to your dashboard…"
-        redirectTo="/vendor-studio"
-        onLogin={async (email, password) => {
-          const result = await login(email, password);
-          return result.ok ? { ok: true } : { ok: false, error: result.error };
+        redirectTo={next}
+        showGoogle={!remote}
+        onForgot={
+          remote
+            ? async (email) => {
+                const result = await vendorForgotPasswordRemote(email);
+                return result.ok ? { ok: true } : { ok: false, error: result.error };
+              }
+            : undefined
+        }
+        onLogin={async (email, password, keepSignedIn) => {
+          if (!remote) {
+            const result = await login(email, password);
+            return result.ok ? { ok: true } : { ok: false, error: result.error };
+          }
+          const result = await vendorSignInRemote(email, password, keepSignedIn);
+          if (!result.ok) {
+            return { ok: false, error: result.error, hint: loginHint(result.code) };
+          }
+          if (result.value.account.status === "approved") {
+            await login(DEMO_EMAIL, DEMO_PASSWORD);
+          }
+          return { ok: true, redirectTo: next };
         }}
         onGoogle={async () => {
           const result = await login(DEMO_EMAIL, DEMO_PASSWORD);

@@ -25,8 +25,6 @@ export class BackendHttpError extends Error {
   }
 }
 
-const READ_TAGS = ["vendors", "catalogue"] as const;
-
 /** Abort slow API calls so a Vercel build does not hang forever. */
 const FETCH_TIMEOUT_MS = 8_000;
 
@@ -45,9 +43,13 @@ function apiHeaders(extra?: Record<string, string>): Record<string, string> {
   return headers;
 }
 
-async function fetchWithTimeout(url: URL, init: RequestInit): Promise<Response> {
+async function fetchWithTimeout(
+  url: URL,
+  init: RequestInit,
+  timeoutMs = FETCH_TIMEOUT_MS,
+): Promise<Response> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await fetch(url, { ...init, signal: controller.signal });
   } finally {
@@ -76,7 +78,7 @@ export async function backendGet<T>(
     res = await fetchWithTimeout(url, {
       method: "GET",
       headers: apiHeaders(),
-      next: { revalidate: 60, tags: [...READ_TAGS] },
+      cache: "no-store",
     });
   } catch (err) {
     const aborted = err instanceof Error && err.name === "AbortError";
@@ -124,7 +126,12 @@ export async function backendGetSoft<T>(
     return await backendGet<T>(path, query);
   } catch (err) {
     if (err instanceof BackendHttpError) {
-      if (err.status >= 500 || err.code === "timeout" || err.code === "network_error") {
+      if (
+        err.status >= 500 ||
+        err.status === 429 ||
+        err.code === "timeout" ||
+        err.code === "network_error"
+      ) {
         console.warn(`[api] soft-fail GET ${path}: ${err.code} ${err.message}`);
         return fallback;
       }
@@ -140,24 +147,59 @@ export async function backendGetSoft<T>(
 export async function backendPost<T>(
   path: string,
   payload: unknown,
-  options?: { forwardedFor?: string | null },
+  options?: { forwardedFor?: string | null; session?: string | null; timeoutMs?: number },
+): Promise<{ status: number; body: ApiSuccess<T> | ApiErrorBody }> {
+  return backendJson<T>(path, {
+    method: "POST",
+    payload,
+    forwardedFor: options?.forwardedFor,
+    session: options?.session,
+    timeoutMs: options?.timeoutMs,
+  });
+}
+
+/** GET /v1 with an optional vendor session. Never cached. */
+export async function backendSessionGet<T>(
+  path: string,
+  session: string,
+): Promise<{ status: number; body: ApiSuccess<T> | ApiErrorBody }> {
+  return backendJson<T>(path, { method: "GET", session, timeoutMs: 15_000 });
+}
+
+async function backendJson<T>(
+  path: string,
+  options: {
+    method: "GET" | "POST";
+    payload?: unknown;
+    forwardedFor?: string | null;
+    session?: string | null;
+    timeoutMs?: number;
+  },
 ): Promise<{ status: number; body: ApiSuccess<T> | ApiErrorBody }> {
   const base = getApiUrl();
   if (!base) throw new Error("API_URL is not set");
 
   const url = joinUrl(base, path);
-  const headers = apiHeaders({ "Content-Type": "application/json" });
-  const fwd = options?.forwardedFor?.trim();
+  const headers = apiHeaders(
+    options.method === "POST" ? { "Content-Type": "application/json" } : undefined,
+  );
+  const fwd = options.forwardedFor?.trim();
   if (fwd) headers["X-Forwarded-For"] = fwd;
+  const session = options.session?.trim();
+  if (session) headers.Authorization = `Session ${session}`;
 
   let res: Response;
   try {
-    res = await fetchWithTimeout(url, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-      cache: "no-store",
-    });
+    res = await fetchWithTimeout(
+      url,
+      {
+        method: options.method,
+        headers,
+        body: options.method === "POST" ? JSON.stringify(options.payload ?? {}) : undefined,
+        cache: "no-store",
+      },
+      options.timeoutMs ?? FETCH_TIMEOUT_MS,
+    );
   } catch (err) {
     const aborted = err instanceof Error && err.name === "AbortError";
     return {

@@ -1,19 +1,34 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState, type ReactNode } from "react";
 import { DirtyProvider } from "@/components/studio/autosave";
 import { AccountStatusScreen } from "@/components/studio/StatusScreens";
 import { StudioShell } from "@/components/studio/StudioShell";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { useMyAccount, useMyListing, useSessionHydrated } from "@/lib/vendor-api";
+import type { VendorAccount } from "@/data/types";
+import { DEMO_EMAIL, DEMO_PASSWORD } from "@/lib/demo-credentials";
+import { meToAccount, vendorMeRemote } from "@/lib/vendor-auth-client";
+import type { VendorMe } from "@/lib/vendor-me";
+import { login, useMyAccount, useMyListing, useSessionHydrated } from "@/lib/vendor-api";
 
 /**
  * The portal gate and shell. Logged-out visitors go to /vendor/login; applied,
  * rejected and suspended accounts see their status screen; approved vendors
  * get the studio around every child screen.
  */
-export function StudioLayoutClient({ children }: { children: ReactNode }) {
+export function StudioLayoutClient({
+  children,
+  remote = false,
+}: {
+  children: ReactNode;
+  remote?: boolean;
+}) {
+  if (remote) return <RemoteStudioGate>{children}</RemoteStudioGate>;
+  return <SampleStudioGate>{children}</SampleStudioGate>;
+}
+
+function SampleStudioGate({ children }: { children: ReactNode }) {
   const hydrated = useSessionHydrated();
   const account = useMyAccount();
   const listing = useMyListing();
@@ -24,16 +39,7 @@ export function StudioLayoutClient({ children }: { children: ReactNode }) {
   }, [hydrated, account, router]);
 
   if (!hydrated || !account) {
-    return (
-      <div className="min-h-dvh bg-ivory/60 p-gutter lg:flex lg:gap-10 lg:p-0" aria-busy="true">
-        <Skeleton className="hidden h-dvh w-64 lg:block" />
-        <div className="flex-1 space-y-4 py-10 lg:pr-10">
-          <Skeleton className="h-10 w-1/3" />
-          <Skeleton className="h-40 w-full" />
-          <Skeleton className="h-40 w-2/3" />
-        </div>
-      </div>
-    );
+    return <StudioSkeleton />;
   }
 
   if (account.status !== "approved") {
@@ -46,5 +52,73 @@ export function StudioLayoutClient({ children }: { children: ReactNode }) {
         {children}
       </StudioShell>
     </DirtyProvider>
+  );
+}
+
+function RemoteStudioGate({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const listing = useMyListing();
+  const [me, setMe] = useState<VendorMe | null>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void vendorMeRemote().then(async (result) => {
+      if (cancelled) return;
+      if (!result.ok) {
+        const next = encodeURIComponent(pathname || "/vendor-studio");
+        router.replace(`/vendor/login?next=${next}`);
+        return;
+      }
+      if (result.value.role !== "vendor") {
+        router.replace("/vendor/login");
+        return;
+      }
+      if (result.value.status === "approved") {
+        await login(DEMO_EMAIL, DEMO_PASSWORD);
+      }
+      if (!cancelled) {
+        setMe(result.value);
+        setReady(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname, router]);
+
+  if (!ready || !me) return <StudioSkeleton />;
+
+  const account = meToAccount(me) as VendorAccount;
+  if (account.status !== "approved" || me.document?.status === "rejected") {
+    return (
+      <AccountStatusScreen
+        account={account}
+        document={me.document}
+        remote
+      />
+    );
+  }
+
+  return (
+    <DirtyProvider>
+      <StudioShell account={account} listing={listing}>
+        {children}
+      </StudioShell>
+    </DirtyProvider>
+  );
+}
+
+function StudioSkeleton() {
+  return (
+    <div className="min-h-dvh bg-ivory/60 p-gutter lg:flex lg:gap-10 lg:p-0" aria-busy="true">
+      <Skeleton className="hidden h-dvh w-64 lg:block" />
+      <div className="flex-1 space-y-4 py-10 lg:pr-10">
+        <Skeleton className="h-10 w-1/3" />
+        <Skeleton className="h-40 w-full" />
+        <Skeleton className="h-40 w-2/3" />
+      </div>
+    </div>
   );
 }
