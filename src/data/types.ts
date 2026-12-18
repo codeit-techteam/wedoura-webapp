@@ -162,7 +162,7 @@ export interface City {
   slug: string;
   name: string;
   state: string;
-  cover: Photo;
+  cover?: Photo;
 }
 
 /* ------------------------------------------------------------ lifecycle */
@@ -359,7 +359,10 @@ export type InquirySource =
   | "vendor_profile"
   | "venue_profile"
   | "shortlist"
-  | "package_book";
+  | "package_book"
+  | "directory"
+  | "listing"
+  | "compare";
 
 /**
  * One couple enquiry against a listing. Only form submissions appear —
@@ -445,6 +448,8 @@ export interface VendorAccount {
   status: AccountStatus;
   /** Shown to the vendor when status is rejected. */
   rejectionNote?: string;
+  /** Shown to the vendor when status is suspended. */
+  suspensionNote?: string;
   /** Set when approval creates the draft listing. */
   listingId?: string;
   /** Current identity document (latest submission). */

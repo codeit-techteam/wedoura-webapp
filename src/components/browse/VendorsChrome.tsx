@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { EnquiryDrawer } from "@/components/browse/EnquiryDrawer";
 import { ShortlistDrawer } from "@/components/browse/ShortlistDrawer";
 import { EnquiryContext, type EnquiryTarget } from "@/components/browse/enquiry-context";
+import type { InquirySource } from "@/data/types";
 
 interface Props {
   children: ReactNode;
@@ -15,9 +16,11 @@ interface Props {
  */
 export function VendorsChrome({ children }: Props) {
   const [enquiryTargets, setEnquiryTargets] = useState<EnquiryTarget[]>([]);
+  const [enquirySource, setEnquirySource] = useState<InquirySource>("listing");
 
-  function openEnquiry(targets: EnquiryTarget | EnquiryTarget[]) {
+  function openEnquiry(targets: EnquiryTarget | EnquiryTarget[], source: InquirySource = "listing") {
     setEnquiryTargets(Array.isArray(targets) ? targets : [targets]);
+    setEnquirySource(source);
   }
 
   function closeEnquiry() {
@@ -27,8 +30,8 @@ export function VendorsChrome({ children }: Props) {
   return (
     <EnquiryContext.Provider value={{ openEnquiry }}>
       {children}
-      <ShortlistDrawer onEnquireAll={(targets) => openEnquiry(targets)} />
-      <EnquiryDrawer targets={enquiryTargets} onClose={closeEnquiry} />
+      <ShortlistDrawer onEnquireAll={(targets) => openEnquiry(targets, "shortlist")} />
+      <EnquiryDrawer targets={enquiryTargets} source={enquirySource} onClose={closeEnquiry} />
     </EnquiryContext.Provider>
   );
 }

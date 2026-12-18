@@ -36,6 +36,45 @@ Update this file at the end of every session. Build order follows `docs/referenc
 
 ## Session log
 
+### 2026-12-18 · Custom Base City on `/list-your-business`
+
+- Added `"Other — write your city"` to the Base City dropdown in `src/components/profile/VendorSignupForm.tsx`, revealing a `Your city` text input (`#su-custom-city`) that updates the live preview card and submits the typed city.
+- Updated server application validation (`application-validation.ts`) and submission (`applications.service.ts`) so custom city names are accepted, slugified, and saved into `web_cities` (without a cover photo) alongside the application.
+- Lint and typecheck pass in `wedoura-website`; `application-validation.spec.ts` (14/14) and `npm run build` pass in `server`.
+
+### 2026-12-18 · Full-stack E2E pass (Phases 1 & 2)
+
+- Fixed `AccountSpace.tsx` unmount fetch abort/catch (`BUG-03`), `backendGetSoft` 429 soft-fail (`BUG-04`), and stale-cache issue on live vendor unpublish/republish and Wedoura pick (`BUG-07`: `cache: "no-store"` in `src/lib/backend.ts` + `export const dynamic = "force-dynamic"` on `/`, `/vendors/[slug]`, and `/venues/[slug]`).
+- Full Playwright E2E suite in `../wedoura/server/e2e/run-all.mjs` passed 7/7 flows (38/38 steps, 0 API errors); see `../wedoura/server/docs/test/E2E-REPORT.md`.
+- `npm run lint`, `npm run typecheck`, `npm run test` (12 files / 91 tests), and `npm run build` all pass.
+
+### 2026-12-17 · Vendor sign-in and application connected to Nest
+
+- When `API_URL` is set, vendor sign-in, sign-out, forgot password, identity uploads and List your business go through Next route handlers. The API session lives in the httpOnly `wedoura_session` cookie; the browser never sees it. Sample mode is unchanged when `API_URL` is empty.
+- Vendor login shows the API errors (including links for no account, couple account and old-app login). Continue with Google is hidden for vendors. After sign-in, `/api/auth/me` sends applied / rejected / suspended / document-rejected / approved vendors to the matching screen.
+- Application uploads identity files to the private bucket with signed PUT links, shows progress and field errors, uses the server reference number, and signs the vendor in. “Exit without saving” replaces “Save & exit”.
+- Signed-out visits to `/vendor-studio` redirect to `/vendor/login?next=…`. The approved dashboard still uses sample listing data until phase 3.
+- Playwright: `npm run e2e:vendor-auth` (needs local API, website `API_URL`, and private-bucket CORS). Not run in this session.
+
+### 2026-12-17 · Connected E2E proof
+
+- Playwright suite `npm run e2e:connected` (devDependency). Tagline proof via `web:set-listing-tagline` (index refresh needs API restart or ≤2 min).
+- Verified: Home, Find vendors filters/category×city, search, vendor+venue (360), shortlist by-slugs, sitemap, forms good/bad, 100 page loads no 429, forms burst hits 429, API-down no stack traces, empty `API_URL` sample mode.
+
+### 2026-12-17 · Deploy prep: server key + soft API fetches
+
+- `WEBSITE_SERVER_KEY` (server-only) sent as `X-Wedoura-Server` on every Nest call; never from the browser.
+- GETs abort after 8s and soft-fail (empty lists) so a slow Cloud Run does not fail the Vercel build.
+- `.env.example` documents `API_URL` + `WEBSITE_SERVER_KEY`.
+
+### 2026-12-17 · Connect Home / Find vendors / profiles / forms to Nest `/v1`
+
+- Server-only `API_URL` (`.env.local` / `.env.example`). Empty → sample data as before.
+- `api.ts` switches home, search, categories/cities, vendor list/detail/similar/by-slugs/sitemap to Nest when set; `revalidate: 60` + tags `vendors`, `catalogue`. No demo overlay / DemoVendorCards / WEDOURA_SEED reads for those surfaces when remote.
+- Forms: `/api/enquiries`, `/api/planning-requests`, `/api/newsletter` forward to Nest with visitor `X-Forwarded-For`; honeypot field on each form; field errors shown next to inputs.
+- Frontend notes: Find Enquire source `listing`; unknown slug → 404; venue similar rail shown; planning cities from API + contract budget bands.
+- Lint, typecheck, tests, build pass (with API running when `API_URL` is set).
+
 ### 2026-12-09 · Moodboards + real-wedding like/share
 
 - Renamed user-facing “Saved” → **Moodboards**: `/moodboards` page, account menu, footer, mobile bottom bar; `/saved` redirects. Pin store key unchanged so existing device data stays.

@@ -99,8 +99,28 @@ export function VendorProfile({ vendor, similar, categoryFields }: Props) {
 
   const alsoServes = vendor.citiesServed.filter((slug) => slug !== vendor.baseCity).map(cityLabel);
   const chips = [...new Set([...vendor.services, ...vendor.styles])];
-  const packageLabels = vendor.packages.map((p) => p.label);
-  const sections = profileSubnav("vendor", vendor);
+  const validTestimonials = (vendor.testimonials ?? []).filter(
+    (t) => Boolean(t?.quote?.trim()),
+  );
+  const validPackages = (vendor.packages ?? []).filter(
+    (p) => Boolean(p?.label?.trim()),
+  );
+  const validFaqs = (vendor.faqs ?? []).filter(
+    (f) => Boolean(f?.question?.trim() && f?.answer?.trim()),
+  );
+  const hasFounder = Boolean(
+    vendor.founder &&
+      (vendor.founder.caption?.trim() ||
+        (vendor.founder.about ?? []).some((p) => Boolean(p?.trim()))),
+  );
+  const packageLabels = validPackages.map((p) => p.label);
+  const sections = profileSubnav("vendor", {
+    ...vendor,
+    testimonials: validTestimonials,
+    packages: validPackages,
+    faqs: validFaqs,
+    founder: hasFounder ? vendor.founder : undefined,
+  });
   const mastLeft = [vendor.categoryName, vendor.cityName, vendor.travels].filter(Boolean);
 
   return (
@@ -242,7 +262,7 @@ export function VendorProfile({ vendor, similar, categoryFields }: Props) {
       )}
 
       {/* Kind words — testimonials only, never verified review counts */}
-      {((vendor.testimonials?.length ?? 0) > 0 || (vendor.press?.length ?? 0) > 0) && (
+      {(validTestimonials.length > 0 || (vendor.press?.length ?? 0) > 0) && (
         <section className="vp-sec" id="kind-words" aria-label="Kind words">
           <div className="vp-hd">
             <span className="vp-cap">Kind words</span>
@@ -250,9 +270,9 @@ export function VendorProfile({ vendor, similar, categoryFields }: Props) {
               What couples <em>say</em>
             </h2>
           </div>
-          {(vendor.testimonials?.length ?? 0) > 0 && (
+          {validTestimonials.length > 0 && (
             <div className="vp-rev">
-              {vendor.testimonials!.map((t) => (
+              {validTestimonials.map((t) => (
                 <figure key={`${t.couple}-${t.quote.slice(0, 24)}`}>
                   <blockquote>“{t.quote}”</blockquote>
                   <figcaption>
@@ -319,10 +339,12 @@ export function VendorProfile({ vendor, similar, categoryFields }: Props) {
       {vendor.interview && <InterviewBlock interview={vendor.interview} />}
 
       {/* Founder */}
-      {vendor.founder && <FounderBand founder={vendor.founder} vendorName={vendor.name} />}
+      {hasFounder && vendor.founder && (
+        <FounderBand founder={vendor.founder} vendorName={vendor.name} />
+      )}
 
       {/* Pricing */}
-      {vendor.packages.length > 0 && (
+      {validPackages.length > 0 && (
         <section className="vp-sec alt" id="pricing" aria-label="Pricing">
           <div className="vp-hd">
             <span className="vp-cap">Pricing</span>
@@ -332,7 +354,7 @@ export function VendorProfile({ vendor, similar, categoryFields }: Props) {
             <p>Starting prices, shown openly. Ask for a quote that fits your day.</p>
           </div>
           <div className="vp-pk">
-            {vendor.packages.map((pkg) => (
+            {validPackages.map((pkg) => (
               <article key={pkg.label} className={pkg.featured ? "best" : undefined}>
                 {pkg.featured && <span className="best-label">Most booked</span>}
                 <h3>{pkg.label}</h3>
@@ -390,7 +412,7 @@ export function VendorProfile({ vendor, similar, categoryFields }: Props) {
       )}
 
       {/* FAQ */}
-      {vendor.faqs.length > 0 && (
+      {validFaqs.length > 0 && (
         <section className="vp-sec alt" id="faq" aria-label="Frequently asked questions">
           <div className="vp-hd">
             <span className="vp-cap">Good to know</span>
@@ -399,7 +421,7 @@ export function VendorProfile({ vendor, similar, categoryFields }: Props) {
             </h2>
           </div>
           <div className="vp-faq">
-            <Accordion items={vendor.faqs} />
+            <Accordion items={validFaqs} />
           </div>
         </section>
       )}

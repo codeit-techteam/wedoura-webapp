@@ -48,6 +48,8 @@ import type {
   VendorSummary,
 } from "@/data/types";
 import { listings } from "@/data/vendors";
+import { isRemoteApi } from "@/lib/api-config";
+import * as remote from "@/lib/api-remote";
 import { listingToDetail, listingToSummary } from "@/lib/listing-view";
 
 /* ----------------------------------------------------------- internals */
@@ -144,13 +146,24 @@ export interface VendorListParams {
   fields?: Record<string, string>;
 }
 
-export async function listVendors(params: VendorListParams = {}): Promise<Paged<VendorSummary>> {
+export type VendorFacetCounts = {
+  categories: { slug: string; name: string; count: number }[];
+  cities: { slug: string; name: string; count: number }[];
+  categoryCityPairs: {
+    category: string;
+    categoryName: string;
+    city: string;
+    cityName: string;
+    count: number;
+  }[];
+};
+
+function filterPublishedLocal(params: VendorListParams): VendorListing[] {
   const q = params.q?.trim().toLowerCase();
   const priced = params.minPrice !== undefined || params.maxPrice !== undefined;
-
   const styleNeed = (params.styles ?? []).map((s) => s.trim().toLowerCase()).filter(Boolean);
 
-  let result = published().filter((l) => {
+  return published().filter((l) => {
     if (params.category && l.category !== params.category) return false;
     if (params.city && l.baseCity !== params.city && !l.citiesServed.includes(params.city)) return false;
     if (params.featuredOnly && !l.featured) return false;
@@ -195,8 +208,14 @@ export async function listVendors(params: VendorListParams = {}): Promise<Paged<
     }
     return true;
   });
+}
 
-  result = [...result];
+export async function listVendorsWithCounts(
+  params: VendorListParams = {},
+): Promise<Paged<VendorSummary> & { counts: VendorFacetCounts }> {
+  if (isRemoteApi()) return remote.remoteListVendorsWithCounts(params);
+
+  const result = [...filterPublishedLocal(params)];
   const price = (l: VendorListing) =>
     l.priceUnit === "on_request" || l.startingPriceINR === undefined ? Number.MAX_SAFE_INTEGER : l.startingPriceINR;
   if (params.sort === "price-asc") result.sort((a, b) => price(a) - price(b));
@@ -212,27 +231,73 @@ export async function listVendors(params: VendorListParams = {}): Promise<Paged<
   else result.sort(byFeatured);
 
   const paged = paginate(result, params.page, params.limit);
-  return { ...paged, items: paged.items.map(toSummary) };
+
+  const catBase = filterPublishedLocal({ ...params, category: undefined, fields: undefined });
+  const cityBase = filterPublishedLocal({ ...params, city: undefined });
+  const pairBase = params.category ? cityBase : catBase;
+
+  const catCounts = categories
+    .map((c) => ({ slug: c.slug, name: c.name, count: catBase.filter((l) => l.category === c.slug).length }))
+    .filter((c) => c.count > 0);
+  const cityCounts = cities
+    .map((c) => ({
+      slug: c.slug,
+      name: c.name,
+      count: cityBase.filter((l) => l.baseCity === c.slug || l.citiesServed.includes(c.slug)).length,
+    }))
+    .filter((c) => c.count > 0);
+  const pairs: VendorFacetCounts["categoryCityPairs"] = [];
+  for (const cat of categories) {
+    for (const city of cities) {
+      const count = pairBase.filter(
+        (l) => l.category === cat.slug && (l.baseCity === city.slug || l.citiesServed.includes(city.slug)),
+      ).length;
+      if (count > 0) {
+        pairs.push({
+          category: cat.slug,
+          categoryName: cat.name,
+          city: city.slug,
+          cityName: city.name,
+          count,
+        });
+      }
+    }
+  }
+
+  return {
+    ...paged,
+    items: paged.items.map(toSummary),
+    counts: { categories: catCounts, cities: cityCounts, categoryCityPairs: pairs },
+  };
+}
+
+export async function listVendors(params: VendorListParams = {}): Promise<Paged<VendorSummary>> {
+  const { items, total, page, pageCount } = await listVendorsWithCounts(params);
+  return { items, total, page, pageCount };
 }
 
 export async function getVendor(slug: string): Promise<VendorDetail | undefined> {
+  if (isRemoteApi()) return remote.remoteGetVendor(slug);
   const listing = published().find((l) => l.slug === slug);
   return listing ? toDetail(listing) : undefined;
 }
 
 export async function getVenue(slug: string): Promise<VendorDetail | undefined> {
+  if (isRemoteApi()) return remote.remoteGetVenue(slug);
   const listing = published().find((l) => l.slug === slug && l.category === "venues");
   return listing ? toDetail(listing) : undefined;
 }
 
 /** True when the slug exists in the dataset at any status. An unpublished
- *  known slug must 404 outright; only truly unknown slugs may fall through
- *  to the demo-store overlay. */
+ *  known slug must 404 outright. With API_URL set, unknown and unpublished
+ *  both 404 — there is no demo overlay. */
 export async function isKnownVendorSlug(slug: string): Promise<boolean> {
+  if (isRemoteApi()) return false;
   return listings.some((l) => l.slug === slug);
 }
 
 export async function listFeatured(category?: CategorySlug | string, limit = 6): Promise<VendorSummary[]> {
+  if (isRemoteApi()) return remote.remoteListFeatured(category, limit);
   return published()
     .filter((l) => (category ? l.category === category : true))
     .sort(byFeatured)
@@ -242,6 +307,7 @@ export async function listFeatured(category?: CategorySlug | string, limit = 6):
 
 /** Same category first, then same city, never the vendor itself. */
 export async function listSimilar(slug: string, limit = 4): Promise<VendorSummary[]> {
+  if (isRemoteApi()) return remote.remoteListSimilar(slug, limit);
   const pool = published();
   const self = pool.find((l) => l.slug === slug);
   if (!self) return [];
@@ -259,6 +325,7 @@ export type CityWithCount = City & { count: number };
 
 /** Only categories with at least one published vendor appear anywhere. */
 export async function listCategoriesWithCounts(): Promise<CategoryWithCount[]> {
+  if (isRemoteApi()) return remote.remoteListCategoriesWithCounts();
   const pool = published();
   return categories
     .map((c) => ({ ...c, count: pool.filter((l) => l.category === c.slug).length }))
@@ -267,6 +334,7 @@ export async function listCategoriesWithCounts(): Promise<CategoryWithCount[]> {
 
 /** Only cities with at least one published vendor (based there or serving it). */
 export async function listCitiesWithCounts(): Promise<CityWithCount[]> {
+  if (isRemoteApi()) return remote.remoteListCitiesWithCounts();
   const pool = published();
   return cities
     .map((c) => ({
@@ -277,22 +345,26 @@ export async function listCitiesWithCounts(): Promise<CityWithCount[]> {
 }
 
 export async function getCategory(slug: string): Promise<Category | undefined> {
+  if (isRemoteApi()) return remote.remoteGetCategory(slug);
   return categories.find((c) => c.slug === slug);
 }
 
 /** Every category, for forms (signup): applicants may be in a category with
  *  no published vendor yet. Public browsing uses the counted function. */
 export async function listAllCategories(): Promise<Category[]> {
+  if (isRemoteApi()) return remote.remoteListAllCategories();
   return categories;
 }
 
-/** Sync lookup for portal checklist / forms (same source as listAllCategories). */
+/** Sync lookup for portal checklist / forms (same source as listAllCategories).
+ *  Always local sample defs — studio must not depend on API_URL. */
 export function getCategoryDef(slug: string): Category | undefined {
   return categories.find((c) => c.slug === slug);
 }
 
 /** Categories in the search-panel groups, including ones with no vendor yet. */
 export async function listCategoryGroups(): Promise<{ group: string; categories: Category[] }[]> {
+  if (isRemoteApi()) return remote.remoteListCategoryGroups();
   const groups: { group: string; categories: Category[] }[] = [];
   for (const category of categories) {
     const existing = groups.find((group) => group.group === category.group);
@@ -304,6 +376,7 @@ export async function listCategoryGroups(): Promise<{ group: string; categories:
 
 /** Every city, for forms (signup). */
 export async function listAllCities(): Promise<City[]> {
+  if (isRemoteApi()) return remote.remoteListAllCities();
   return cities;
 }
 
@@ -562,6 +635,7 @@ export async function listHoneymoonMoods(): Promise<string[]> {
 }
 
 export async function searchSuggestions(query: string): Promise<SearchSuggestions> {
+  if (isRemoteApi()) return remote.remoteSearchSuggestions(query);
   const q = query.trim().toLowerCase();
   if (!q) return { vendors: [], cities: [], categories: [] };
   const [cats, cits] = await Promise.all([listCategoriesWithCounts(), listCitiesWithCounts()]);
@@ -599,6 +673,7 @@ export async function searchSuggestions(query: string): Promise<SearchSuggestion
  *  page asks only for what the visitor pinned. Order follows the input;
  *  unknown and unpublished slugs are simply absent. */
 export async function getVendorSummariesBySlugs(slugs: string[]): Promise<VendorSummary[]> {
+  if (isRemoteApi()) return remote.remoteGetVendorSummariesBySlugs(slugs);
   const bySlug = new Map(published().map((l) => [l.slug, l]));
   return slugs
     .map((slug) => bySlug.get(slug))
@@ -617,6 +692,7 @@ export interface CategoryCityPair {
 }
 
 export async function listCategoryCityPairs(): Promise<CategoryCityPair[]> {
+  if (isRemoteApi()) return remote.remoteListCategoryCityPairs();
   const pool = published();
   const pairs: CategoryCityPair[] = [];
   for (const category of categories) {
@@ -629,4 +705,17 @@ export async function listCategoryCityPairs(): Promise<CategoryCityPair[]> {
     }
   }
   return pairs;
+}
+
+/** Published vendor slugs for the sitemap when API_URL is set. */
+export async function listSitemapVendors(): Promise<
+  { slug: string; category: string; updatedAt: string }[]
+> {
+  if (isRemoteApi()) return remote.remoteListSitemapVendors();
+  const { items } = await listVendors({ limit: 10000 });
+  return items.map((v) => ({
+    slug: v.slug,
+    category: v.category,
+    updatedAt: v.publishedAt ?? "",
+  }));
 }

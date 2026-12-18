@@ -17,7 +17,7 @@ export function EnquireButton({ slug, name, variant = "outline", className }: Pr
   return (
     <button
       type="button"
-      onClick={() => openEnquiry({ slug, name })}
+      onClick={() => openEnquiry({ slug, name }, "listing")}
       className={cn(
         "tap inline-flex min-h-11 items-center justify-center font-sans text-button font-medium tracking-button uppercase transition-chrome",
         variant === "solid"

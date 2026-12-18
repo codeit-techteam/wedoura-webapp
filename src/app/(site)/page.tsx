@@ -24,6 +24,8 @@ import {
 import { pageMeta } from "@/lib/seo";
 import type { Metadata } from "next";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   ...pageMeta({
     title: "Luxury wedding vendors, venues and honeymoons in India",
@@ -94,7 +96,9 @@ export default async function HomePage() {
       <HomeVendors vendors={featured} tabs={vendorTabs} />
 
       {/* 9 · Planning help form */}
-      <HomePlan />
+      <HomePlan
+        cities={cities.map((c) => ({ value: c.slug, label: c.name }))}
+      />
 
       {/* 10 · Three worlds */}
       <HomeWorlds />

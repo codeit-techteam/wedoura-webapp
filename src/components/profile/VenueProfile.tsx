@@ -10,9 +10,11 @@ import {
   VenueCapacityPlanner,
   type CapacityLayout,
 } from "@/components/profile/VenueCapacityPlanner";
+import { VendorCard } from "@/components/cards/VendorCard";
 import { VenueEnquireForm } from "@/components/profile/VenueEnquireForm";
 import { VenuePriceEstimate } from "@/components/profile/VenuePriceEstimate";
 import { VenueTour, useTourLoadRequest } from "@/components/profile/VenueTour";
+import { Rail } from "@/components/browse/Rail";
 import { Container } from "@/components/ui/Container";
 import { SaveButton } from "@/components/ui/SaveButton";
 import type { VendorDetail, VendorSummary } from "@/data/types";
@@ -23,7 +25,7 @@ import "@/styles/venue-profile.css";
 
 type Props = {
   vendor: VendorDetail;
-  /** Reserved for a similar-venues rail; unused on the venue reference layout. */
+  /** Similar venues rail (same card design as vendor profiles). */
   similar?: VendorSummary[];
 };
 
@@ -53,7 +55,7 @@ function capLabel(n: number | undefined): string {
  * Venue profile matching the client venue-profile reference. Sections hide
  * when empty. Tour, capacity planner, estimate and enquire are client pieces.
  */
-export function VenueProfile({ vendor }: Props) {
+export function VenueProfile({ vendor, similar = [] }: Props) {
   const venue = vendor.venue;
   const startingPrice = formatPrice(vendor.startingPriceINR, vendor.priceUnit);
   const whatsapp = vendor.contact.whatsapp;
@@ -630,6 +632,17 @@ export function VenueProfile({ vendor }: Props) {
           defaultGuests={guests}
         />
       </section>
+
+      {similar.length > 0 ? (
+        <section className="vp-similar" aria-label="Similar venues">
+          <h2>You might also like</h2>
+          <Rail label="Similar venues" itemClassName="w-3/4 sm:w-2/5 xl:w-[23%]">
+            {similar.map((v) => (
+              <VendorCard key={v.slug} vendor={v} sizes="(min-width: 48rem) 24vw, 72vw" />
+            ))}
+          </Rail>
+        </section>
+      ) : null}
 
       <StickyActionBar
         slug={vendor.slug}

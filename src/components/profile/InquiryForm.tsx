@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
 import type { InquirySource } from "@/data/types";
 import { getCoupleEmail } from "@/lib/couple-auth";
-import { createInquiry } from "@/lib/vendor-api";
+import { submitEnquiry } from "@/lib/forms-client";
 
 type Props = {
   vendorName: string;
@@ -73,6 +73,7 @@ export function InquiryForm({
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const [honeypot, setHoneypot] = useState("");
 
   const set = (key: keyof Values) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setValues((v) => ({ ...v, [key]: e.target.value }));
@@ -85,7 +86,7 @@ export function InquiryForm({
     if (Object.keys(next).length > 0) return;
 
     setBusy(true);
-    const result = await createInquiry({
+    const result = await submitEnquiry({
       vendorSlug,
       name: values.name.trim(),
       partner: values.partner.trim() || undefined,
@@ -94,13 +95,23 @@ export function InquiryForm({
       date: values.date || undefined,
       weddingMonth: values.date ? values.date.slice(0, 7) : undefined,
       collection: values.collection.trim() || undefined,
-      message: values.message.trim() || `Hi ${vendorName}, we would love to check availability.`,
+      message: values.message.trim(),
       source,
       coupleEmail: getCoupleEmail() ?? undefined,
+      company: honeypot,
     });
     setBusy(false);
 
     if (!result.ok) {
+      if (result.fields) {
+        const mapped: Partial<Record<keyof Values, string>> = {};
+        if (result.fields.name) mapped.name = result.fields.name;
+        if (result.fields.whatsapp) mapped.whatsapp = result.fields.whatsapp;
+        if (result.fields.city) mapped.city = result.fields.city;
+        if (result.fields.message) mapped.message = result.fields.message;
+        if (result.fields.date) mapped.date = result.fields.date;
+        setErrors(mapped);
+      }
       setSubmitError(result.error);
       return;
     }
@@ -144,6 +155,19 @@ export function InquiryForm({
 
   return (
     <form onSubmit={onSubmit} noValidate className={cn("grid gap-y-6", !compact && "gap-x-10 gap-y-8 md:grid-cols-2")}>
+      <div
+        aria-hidden="true"
+        className="absolute -left-[10000px] h-px w-px overflow-hidden"
+      >
+        <label htmlFor="inq-company">Company</label>
+        <input
+          id="inq-company"
+          tabIndex={-1}
+          autoComplete="off"
+          value={honeypot}
+          onChange={(e) => setHoneypot(e.target.value)}
+        />
+      </div>
       <div className={cn(!compact && "md:col-span-2")}>
         <label htmlFor="inq-name" className="label text-mute">
           Your names

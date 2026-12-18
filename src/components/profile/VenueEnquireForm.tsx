@@ -5,7 +5,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Photo } from "@/components/media/Photo";
 import type { Photo as PhotoData } from "@/data/types";
 import { getCoupleEmail } from "@/lib/couple-auth";
-import { createInquiry } from "@/lib/vendor-api";
+import { submitEnquiry } from "@/lib/forms-client";
 
 type MonthKind = "open" | "value" | "peak" | "closed";
 
@@ -115,6 +115,7 @@ export function VenueEnquireForm({
   const [submitError, setSubmitError] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [honeypot, setHoneypot] = useState("");
 
   function toggleEvent(name: string) {
     setEvents((prev) =>
@@ -154,22 +155,24 @@ export function VenueEnquireForm({
     ].filter(Boolean);
 
     setBusy(true);
-    const result = await createInquiry({
+    const result = await submitEnquiry({
       vendorSlug,
       name: nm,
       whatsapp: digits,
       city: cityName,
       weddingMonth: selectedMonth!.key,
       guests: guestCount,
-      message:
-        messageParts.join("\n") ||
-        `Hi ${vendorName}, we would love to check availability.`,
+      message: messageParts.join("\n"),
       source: "venue_profile",
       coupleEmail: getCoupleEmail() ?? undefined,
+      company: honeypot,
     });
     setBusy(false);
 
     if (!result.ok) {
+      if (result.fields?.name || result.fields?.whatsapp) {
+        setDetailError(result.fields.name ?? result.fields.whatsapp ?? result.error);
+      }
       setSubmitError(result.error);
       return;
     }
@@ -221,6 +224,20 @@ export function VenueEnquireForm({
   return (
     <div className="bwrap">
       <form className="bform" onSubmit={onSubmit} noValidate>
+        <div
+          aria-hidden="true"
+          style={{ position: "absolute", left: "-10000px", top: "auto", width: 1, height: 1, overflow: "hidden" }}
+        >
+          <label>
+            Company
+            <input
+              tabIndex={-1}
+              autoComplete="off"
+              value={honeypot}
+              onChange={(e) => setHoneypot(e.target.value)}
+            />
+          </label>
+        </div>
         <fieldset className="bstep">
           <legend>
             <b>1</b>When

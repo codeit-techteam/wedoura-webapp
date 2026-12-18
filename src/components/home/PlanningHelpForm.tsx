@@ -1,26 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { createPlanningRequest } from "@/lib/journey-api";
+import { submitPlanningRequest } from "@/lib/forms-client";
 
-const CITY_OPTIONS = [
-  { value: "bengaluru", label: "Bengaluru" },
-  { value: "mumbai", label: "Mumbai" },
-  { value: "delhi", label: "Delhi" },
-  { value: "jaipur", label: "Jaipur" },
-  { value: "udaipur", label: "Udaipur" },
-  { value: "goa", label: "Goa" },
-  { value: "other", label: "Other" },
-];
-
-const BUDGET_OPTIONS = [
+/** Wedding budget bands from the API contract / Nest PLANNING_BUDGETS. */
+export const PLANNING_BUDGET_OPTIONS = [
   { value: "under-10", label: "Under ₹10 lakh" },
   { value: "10-25", label: "₹10 to 25 lakh" },
   { value: "25-50", label: "₹25 to 50 lakh" },
   { value: "50-plus", label: "₹50 lakh and above" },
-];
+] as const;
 
-type State = "idle" | "success";
+type CityOption = { value: string; label: string };
+
+type State = "idle" | "success" | "error";
 
 const labelClass =
   "mb-0 block font-sans text-[0.6875rem] font-medium tracking-[0.26em] text-gold-deep uppercase";
@@ -28,7 +21,12 @@ const fieldClass =
   "w-full border-0 bg-transparent py-1.5 font-sans text-[1.0625rem] text-ink outline-none placeholder:text-mute/70 focus:outline-none";
 const cellClass = "block border-b border-line py-3.5";
 
-export function PlanningHelpForm() {
+type Props = {
+  /** Cities from GET /v1/cities (or sample), plus Other. */
+  cities: CityOption[];
+};
+
+export function PlanningHelpForm({ cities }: Props) {
   const [name, setName] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
   const [weddingDate, setWeddingDate] = useState("");
@@ -36,6 +34,11 @@ export function PlanningHelpForm() {
   const [budget, setBudget] = useState("");
   const [nameError, setNameError] = useState("");
   const [waError, setWaError] = useState("");
+  const [cityError, setCityError] = useState("");
+  const [budgetError, setBudgetError] = useState("");
+  const [formError, setFormError] = useState("");
+  const [honeypot, setHoneypot] = useState("");
+  const [busy, setBusy] = useState(false);
   const [state, setState] = useState<State>("idle");
 
   function validate() {
@@ -55,15 +58,31 @@ export function PlanningHelpForm() {
     return ok;
   }
 
-  function submit() {
+  async function submit() {
     if (!validate()) return;
-    createPlanningRequest({
+    setBusy(true);
+    setFormError("");
+    setCityError("");
+    setBudgetError("");
+    const result = await submitPlanningRequest({
       name: name.trim(),
       whatsapp: whatsapp.trim(),
       weddingDate: weddingDate || undefined,
       city: city || undefined,
       budget: budget || undefined,
+      source: "home",
+      company: honeypot,
     });
+    setBusy(false);
+    if (!result.ok) {
+      if (result.fields?.name) setNameError(result.fields.name);
+      if (result.fields?.whatsapp) setWaError(result.fields.whatsapp);
+      if (result.fields?.city) setCityError(result.fields.city);
+      if (result.fields?.budget) setBudgetError(result.fields.budget);
+      setFormError(result.error);
+      setState("error");
+      return;
+    }
     setState("success");
   }
 
@@ -80,15 +99,33 @@ export function PlanningHelpForm() {
     );
   }
 
+  const cityOptions = [
+    ...cities.filter((c) => c.value !== "other"),
+    { value: "other", label: "Other" },
+  ];
+
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        submit();
+        void submit();
       }}
       noValidate
       className="mt-10"
     >
+      <div
+        aria-hidden="true"
+        className="absolute -left-[10000px] h-px w-px overflow-hidden"
+      >
+        <label htmlFor="plan-company">Company</label>
+        <input
+          id="plan-company"
+          tabIndex={-1}
+          autoComplete="off"
+          value={honeypot}
+          onChange={(e) => setHoneypot(e.target.value)}
+        />
+      </div>
       <div className="grid grid-cols-1 gap-x-7 sm:grid-cols-2">
         <label className={`${cellClass} sm:col-span-2`}>
           <span className={labelClass}>Your names</span>
@@ -141,32 +178,45 @@ export function PlanningHelpForm() {
           <span className={labelClass}>City</span>
           <select value={city} onChange={(e) => setCity(e.target.value)} className={fieldClass}>
             <option value="">Choose a city</option>
-            {CITY_OPTIONS.map((o) => (
+            {cityOptions.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
             ))}
           </select>
+          {cityError ? (
+            <span className="mt-1 block font-sans text-[0.875rem] text-[#9B2C2C]">{cityError}</span>
+          ) : null}
         </label>
 
         <label className={cellClass}>
           <span className={labelClass}>Budget</span>
           <select value={budget} onChange={(e) => setBudget(e.target.value)} className={fieldClass}>
             <option value="">Choose a range</option>
-            {BUDGET_OPTIONS.map((o) => (
+            {PLANNING_BUDGET_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
             ))}
           </select>
+          {budgetError ? (
+            <span className="mt-1 block font-sans text-[0.875rem] text-[#9B2C2C]">{budgetError}</span>
+          ) : null}
         </label>
       </div>
 
+      {formError ? (
+        <p className="mt-4 font-sans text-[0.875rem] text-[#9B2C2C]" role="alert">
+          {formError}
+        </p>
+      ) : null}
+
       <button
         type="submit"
+        disabled={busy}
         className="mt-8 inline-flex min-h-12 items-center border border-ink bg-ink px-8 font-sans text-[0.75rem] font-medium tracking-[0.24em] text-ivory uppercase hover:border-gold-deep hover:bg-gold-deep"
       >
-        Get my shortlist
+        {busy ? "Sending…" : "Get my shortlist"}
       </button>
       <p className="mt-4 font-sans text-[0.9375rem] text-mute">
         Free, with no obligation. Replies within 24 hours.

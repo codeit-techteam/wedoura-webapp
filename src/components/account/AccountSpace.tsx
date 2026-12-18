@@ -124,15 +124,19 @@ export function AccountSpace() {
 
   useEffect(() => {
     if (!savedKey) return;
-    let cancelled = false;
-    (async () => {
-      const res = await fetch(`/api/vendors/by-slugs?slugs=${encodeURIComponent(savedKey)}`);
-      if (!res.ok || cancelled) return;
-      const data = (await res.json()) as { vendors?: VendorSummary[] };
-      if (!cancelled) setFetchedVendors({ key: savedKey, items: data.vendors ?? [] });
-    })();
+    const controller = new AbortController();
+    fetch(`/api/vendors/by-slugs?slugs=${encodeURIComponent(savedKey)}`, {
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? (res.json() as Promise<{ vendors?: VendorSummary[] }>) : null))
+      .then((data) => {
+        if (data && !controller.signal.aborted) {
+          setFetchedVendors({ key: savedKey, items: data.vendors ?? [] });
+        }
+      })
+      .catch(() => {});
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [savedKey]);
 

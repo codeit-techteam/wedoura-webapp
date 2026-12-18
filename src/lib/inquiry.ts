@@ -24,6 +24,9 @@ export const INQUIRY_SOURCE_LABEL: Record<InquirySource, string> = {
   venue_profile: "Venue form",
   shortlist: "Shortlist",
   package_book: "Book now",
+  directory: "Directory",
+  listing: "Find vendors",
+  compare: "Compare",
 };
 
 /** Map legacy pipeline fields onto the current Inquiry shape. */
@@ -39,7 +42,10 @@ export function normalizeInquiry(raw: Partial<Inquiry> & Record<string, unknown>
     raw.source === "vendor_profile" ||
     raw.source === "venue_profile" ||
     raw.source === "shortlist" ||
-    raw.source === "package_book"
+    raw.source === "package_book" ||
+    raw.source === "directory" ||
+    raw.source === "listing" ||
+    raw.source === "compare"
       ? raw.source
       : "vendor_profile";
 

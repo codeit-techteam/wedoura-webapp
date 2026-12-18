@@ -9,7 +9,7 @@ const testDb = vi.hoisted(() => {
 
 vi.mock("@/data/vendors", () => ({ listings: testDb.listings, sampleListings: testDb.listings }));
 
-import { listGalleryPhotos, listVendors } from "@/lib/api";
+import { listGalleryPhotos, listVendors, listVendorsWithCounts } from "@/lib/api";
 import { photoList } from "@/data/photos";
 import { makeFullListing } from "../helpers/listing-builder";
 
@@ -54,6 +54,48 @@ describe("listVendors paging", () => {
     expect(result.items).toHaveLength(0);
     expect(result.total).toBe(0);
     expect(result.pageCount).toBe(1);
+  });
+
+  it("faceted counts match clicked result totals across filter combinations", async () => {
+    pushMany(12, (i) => ({
+      category: i % 3 === 0 ? "photo-booths" : i % 3 === 1 ? "venues" : "photography-films",
+      baseCity: i % 2 === 0 ? "goa" : "jaipur",
+      citiesServed: i % 4 === 0 ? ["goa", "udaipur", "mumbai"] : i % 2 === 0 ? ["goa"] : ["jaipur", "goa"],
+      startingPriceINR: i % 2 === 0 ? 150000 : 450000,
+      priceUnit: "per_event",
+      styles: i % 2 === 0 ? ["Candid"] : ["Editorial"],
+      featured: i < 4,
+    }));
+
+    const combos = [
+      {},
+      { category: "photo-booths" },
+      { city: "goa" },
+      { category: "photo-booths", minPrice: 100000, maxPrice: 300000 },
+      { styles: ["Candid"] },
+      { featuredOnly: true },
+    ];
+
+    for (const params of combos) {
+      const res = await listVendorsWithCounts({ ...params, limit: 50 });
+      for (const c of res.counts.categories) {
+        const clicked = await listVendors({ ...params, category: c.slug, fields: undefined, limit: 50 });
+        expect(c.count).toBe(clicked.total);
+      }
+      for (const c of res.counts.cities) {
+        const clicked = await listVendors({ ...params, city: c.slug, limit: 50 });
+        expect(c.count).toBe(clicked.total);
+      }
+      for (const p of res.counts.categoryCityPairs) {
+        const clicked = await listVendors({
+          ...params,
+          category: p.category,
+          city: p.city,
+          limit: 50,
+        });
+        expect(p.count).toBe(clicked.total);
+      }
+    }
   });
 });
 

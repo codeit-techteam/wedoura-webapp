@@ -17,8 +17,14 @@ export type LoginCardProps = {
   onLogin: (
     email: string,
     password: string,
-  ) => Promise<{ ok: true; skipSuccess?: boolean } | { ok: false; error: string }>;
+    keepSignedIn: boolean,
+  ) => Promise<
+    | { ok: true; skipSuccess?: boolean; redirectTo?: string }
+    | { ok: false; error: string; hint?: React.ReactNode }
+  >;
   onGoogle: () => Promise<{ ok: true; skipSuccess?: boolean } | { ok: false; error: string }>;
+  onForgot?: (email: string) => Promise<{ ok: true } | { ok: false; error: string }>;
+  showGoogle?: boolean;
 };
 
 type Mode = "login" | "forgot" | "forgot-sent" | "success";
@@ -38,6 +44,8 @@ export function LoginCard({
   redirectTo,
   onLogin,
   onGoogle,
+  onForgot,
+  showGoogle = true,
 }: LoginCardProps) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("login");
@@ -47,11 +55,13 @@ export function LoginCard({
   const [keep, setKeep] = useState(true);
   const [forgotEmail, setForgotEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [hint, setHint] = useState<React.ReactNode>(null);
   const [pending, setPending] = useState(false);
+  const [nextPath, setNextPath] = useState(redirectTo);
 
-  async function finishOk() {
+  async function finishOk(path = nextPath) {
     setMode("success");
-    window.setTimeout(() => router.push(redirectTo), 1200);
+    window.setTimeout(() => router.push(path), 1200);
   }
 
   async function onSubmit(e: FormEvent) {
@@ -65,19 +75,21 @@ export function LoginCard({
       setError("Your password, please.");
       return;
     }
+    setHint(null);
     setPending(true);
-    const result = await onLogin(email, password);
+    const result = await onLogin(email, password, keep);
     setPending(false);
     if (!result.ok) {
       setError(result.error);
+      setHint(result.hint ?? null);
       return;
     }
-    void keep;
+    if (result.redirectTo) setNextPath(result.redirectTo);
     if (result.skipSuccess) return;
-    await finishOk();
+    await finishOk(result.redirectTo ?? redirectTo);
   }
 
-  async function onForgot(e: FormEvent) {
+  async function sendForgot(e: FormEvent) {
     e.preventDefault();
     setError(null);
     if (!/^\S+@\S+\.\S+$/.test(forgotEmail.trim())) {
@@ -85,8 +97,17 @@ export function LoginCard({
       return;
     }
     setPending(true);
-    await new Promise((r) => setTimeout(r, 400));
-    setPending(false);
+    if (onForgot) {
+      const result = await onForgot(forgotEmail.trim());
+      setPending(false);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+    } else {
+      await new Promise((r) => setTimeout(r, 400));
+      setPending(false);
+    }
     setMode("forgot-sent");
   }
 
@@ -141,7 +162,7 @@ export function LoginCard({
           Reset your <em>password</em>
         </h1>
         <p className="auth-lead">Enter the email on your Wedoura account. We&apos;ll send a link to set a new password.</p>
-        <form onSubmit={onForgot} noValidate>
+        <form onSubmit={sendForgot} noValidate>
           <label className={cn("auth-bf", error && "bad")}>
             <span>Email</span>
             <input
@@ -216,20 +237,25 @@ export function LoginCard({
         <p className="auth-err" role="alert">
           {error}
         </p>
+        {hint ? <p className="auth-err">{hint}</p> : null}
         <button className="auth-btn wide" type="submit" disabled={pending}>
           Log in
         </button>
       </form>
 
-      <div className="auth-or">
-        <span>or</span>
-      </div>
-      <button type="button" className="auth-btn ghost wide" disabled={pending} onClick={onGoogleClick} style={{ marginTop: 0 }}>
-        Continue with Google
-      </button>
+      {showGoogle ? (
+        <>
+          <div className="auth-or">
+            <span>or</span>
+          </div>
+          <button type="button" className="auth-btn ghost wide" disabled={pending} onClick={onGoogleClick} style={{ marginTop: 0 }}>
+            Continue with Google
+          </button>
+        </>
+      ) : null}
 
       <div className="auth-foot">{footer}</div>
-      <p className="auth-demo">{demoHint}</p>
+      {demoHint ? <p className="auth-demo">{demoHint}</p> : null}
     </div>
   );
 }

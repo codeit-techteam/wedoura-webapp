@@ -24,11 +24,11 @@ export function VendorsReveal({ children, className }: { children: ReactNode; cl
           }
         }
       },
-      { threshold: 0.12, rootMargin: "0px 0px -8% 0px" },
+      { threshold: 0.01, rootMargin: "0px" },
     );
     nodes.forEach((n) => io.observe(n));
     return () => io.disconnect();
-  }, []);
+  }, [children]);
 
   return (
     <div ref={ref} className={className}>

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { VendorLoginClient } from "@/components/auth/VendorLoginClient";
+import { isRemoteApi } from "@/lib/api-config";
 import { pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
@@ -10,5 +12,9 @@ export const metadata: Metadata = pageMeta({
 });
 
 export default function VendorLoginPage() {
-  return <VendorLoginClient />;
+  return (
+    <Suspense fallback={null}>
+      <VendorLoginClient remote={isRemoteApi()} />
+    </Suspense>
+  );
 }
