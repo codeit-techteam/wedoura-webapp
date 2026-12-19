@@ -26,14 +26,30 @@ import type {
   InquiryCloseReason,
   InquirySource,
   InquiryStatus,
+  Photo,
   VendorAccount,
   VendorApplication,
   VendorDocument,
   VendorDocumentFile,
   VendorIdType,
   VendorListing,
+  WeddingSubmission,
 } from "@/data/types";
 import { normalizeInquiry } from "@/lib/inquiry";
+import {
+  clearRemoteVendorStore,
+  createRemoteWeddingSubmission,
+  getRemoteVendorState,
+  isRemoteVendorStudioActive,
+  patchRemoteListing,
+  reloadRemoteVendorStudio,
+  submitRemoteListing,
+  updateRemoteInquiry,
+  uploadRemoteListingPhoto,
+  useRemoteVendorStore,
+  type RemoteOverview,
+} from "@/lib/remote-vendor-store";
+import { processPhotoFile } from "@/lib/upload";
 
 /* ------------------------------------------------------------- helpers */
 
@@ -64,19 +80,25 @@ export function useSessionHydrated(): boolean {
 }
 
 export function useMyAccount(): VendorAccount | null {
+  const remote = useRemoteVendorStore();
   const db = useMockDb();
+  if (remote.active) return remote.account;
   return db.accounts.find((a) => a.id === db.sessionAccountId) ?? null;
 }
 
 export function useMyListing(): VendorListing | null {
+  const remote = useRemoteVendorStore();
   const db = useMockDb();
+  if (remote.active) return remote.listing;
   const account = db.accounts.find((a) => a.id === db.sessionAccountId);
   if (!account?.listingId) return null;
   return db.listings.find((l) => l.id === account.listingId) ?? null;
 }
 
 export function useMyInquiries(): Inquiry[] {
+  const remote = useRemoteVendorStore();
   const db = useMockDb();
+  if (remote.active) return remote.inquiries;
   const account = db.accounts.find((a) => a.id === db.sessionAccountId);
   const inquiries = account?.listingId ? db.inquiries.filter((i) => i.listingId === account.listingId) : [];
   return inquiries
@@ -356,6 +378,7 @@ export async function login(emailRaw: string, password: string): Promise<Result<
 
 /** POST /auth/logout */
 export async function logout(): Promise<void> {
+  clearRemoteVendorStore();
   try {
     await fetch("/api/auth/sign-out", { method: "POST" });
   } catch {
@@ -366,6 +389,7 @@ export async function logout(): Promise<void> {
 
 /** GET /me */
 export async function getMyAccount(): Promise<VendorAccount | null> {
+  if (isRemoteVendorStudioActive()) return getRemoteVendorState().account;
   const db = readDb();
   return db.accounts.find((a) => a.id === db.sessionAccountId) ?? null;
 }
@@ -380,6 +404,7 @@ function myListing(db: MockDb): VendorListing | null {
 
 /** GET /me/listing */
 export async function getMyListing(): Promise<VendorListing | null> {
+  if (isRemoteVendorStudioActive()) return getRemoteVendorState().listing;
   return myListing(readDb());
 }
 
@@ -388,6 +413,7 @@ export async function getMyListing(): Promise<VendorListing | null> {
  *  hidden publicly until the admin approves it. Interview edits go to
  *  pendingInterview the same way. */
 export async function updateMyListing(patch: Partial<VendorListing>): Promise<Result<VendorListing>> {
+  if (isRemoteVendorStudioActive()) return patchRemoteListing(patch);
   const db = readDb();
   const listing = myListing(db);
   if (!listing) return { ok: false, error: "No listing on this account yet." };
@@ -432,6 +458,7 @@ export async function updateMyListing(patch: Partial<VendorListing>): Promise<Re
 
 /** POST /me/listing/submit — draft or changes_requested becomes in_review. */
 export async function submitListingForReview(): Promise<Result<VendorListing>> {
+  if (isRemoteVendorStudioActive()) return submitRemoteListing();
   const db = readDb();
   const listing = myListing(db);
   if (!listing) return { ok: false, error: "No listing on this account yet." };
@@ -443,8 +470,67 @@ export async function submitListingForReview(): Promise<Result<VendorListing>> {
   return { ok: true, value: next };
 }
 
+/** Upload a listing photo (signed GCS upload + server sharp processing when remote, local canvas in sample mode). */
+export async function uploadListingPhoto(
+  file: File,
+  onProgress?: (pct: number) => void,
+): Promise<{ ok: true; photo: Photo } | { ok: false; error: string }> {
+  if (isRemoteVendorStudioActive()) return uploadRemoteListingPhoto(file, onProgress);
+  onProgress?.(40);
+  const res = await processPhotoFile(file);
+  onProgress?.(100);
+  return res;
+}
+
+/** Reload the vendor's listing, enquiries and overview from the server (used after a 409 version conflict). */
+export async function reloadMyListing(): Promise<void> {
+  if (isRemoteVendorStudioActive()) await reloadRemoteVendorStudio();
+}
+
+/** True when the studio is backed by the live Nest API. */
+export function isRemoteStudio(): boolean {
+  return isRemoteVendorStudioActive();
+}
+
+/** Live server-computed overview counters (null in sample mode; OverviewPage falls back to computing from inquiries). */
+export function useMyOverview(): RemoteOverview | null {
+  const remote = useRemoteVendorStore();
+  return remote.active ? remote.overview : null;
+}
+
+/** POST /me/wedding-submissions — submit a real wedding for editorial review. */
+export async function submitWeddingSubmission(input: {
+  coupleNames: string;
+  weddingMonth: string;
+  venue: string;
+  city: string;
+  note?: string;
+  couplePermission: boolean;
+}): Promise<Result<WeddingSubmission>> {
+  if (isRemoteVendorStudioActive()) return createRemoteWeddingSubmission(input);
+  const row: WeddingSubmission = {
+    id: `ws-${Date.now().toString(36)}`,
+    coupleNames: input.coupleNames.trim(),
+    weddingMonth: input.weddingMonth,
+    venue: input.venue.trim(),
+    city: input.city.trim(),
+    note: input.note?.trim() || undefined,
+    permission: true,
+    status: "pending",
+    submittedAt: new Date().toISOString(),
+  };
+  const db = readDb();
+  const listing = myListing(db);
+  if (!listing) return { ok: false, error: "No listing on this account yet." };
+  const weddingSubmissions = [...(listing.weddingSubmissions ?? []), row];
+  const next = { ...listing, weddingSubmissions };
+  writeDb({ ...db, listings: db.listings.map((l) => (l.id === listing.id ? next : l)) });
+  return { ok: true, value: row };
+}
+
 /** GET /me/inquiries */
 export async function listMyInquiries(): Promise<Inquiry[]> {
+  if (isRemoteVendorStudioActive()) return getRemoteVendorState().inquiries;
   const db = readDb();
   const listing = myListing(db);
   return listing
@@ -537,6 +623,7 @@ export async function updateInquiry(
   inquiryId: string,
   patch: Partial<Pick<Inquiry, "status" | "closeReason" | "notes">>,
 ): Promise<Result<Inquiry>> {
+  if (isRemoteVendorStudioActive()) return updateRemoteInquiry(inquiryId, patch);
   const db = readDb();
   const listing = myListing(db);
   const inquiry = db.inquiries.find((i) => i.id === inquiryId);

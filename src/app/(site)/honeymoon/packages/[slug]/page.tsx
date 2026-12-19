@@ -16,6 +16,8 @@ import { getExperience, getHoneymoonPackage, getPhoto, getVendor, listHoneymoonP
 import { formatINR } from "@/lib/format";
 import { pageMeta } from "@/lib/seo";
 
+export const dynamic = "force-dynamic";
+
 export async function generateStaticParams() {
   const packages = await listHoneymoonPackages();
   return packages.map((pkg) => ({ slug: pkg.slug }));

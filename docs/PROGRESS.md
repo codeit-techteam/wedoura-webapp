@@ -23,6 +23,7 @@ Update this file at the end of every session. Build order follows `docs/referenc
 | 15 | v2 session 0: extract the 13 references, tokens, public shell, data model, shared components | ✅ Done (2026-11-23) |
 | 16 | v2 session 1: homepage and `/vendors` from the client references | ✅ Done (2026-11-23) |
 | 17 | v2 session 2: vendor profile (`/vendors/[slug]`) from the client reference | ✅ Done (2026-11-23) |
+| 18 | Phase 3 frontend wiring: `/api/me/[...path]` BFF + remote vendor studio store (`listing`, `enquiries`, `photos`, `wedding-submissions`) | ✅ Done (2026-12-19) |
 | 18 | v2 session 2b: venue profile (`/venues/[slug]`) from the client reference | ✅ Done (2026-11-23) |
 | 19 | v2 session 3: real-wedding story page (`/real-weddings/[slug]`) from the client reference | ✅ Done (2026-11-23) |
 | 20 | v2 session 3b: remaining public pages restyled (listings, journal, saved, about, contact, legal, 404, Soulmates waiting list) | ✅ Done (2026-11-23) |

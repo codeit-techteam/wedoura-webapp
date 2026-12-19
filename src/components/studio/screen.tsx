@@ -16,9 +16,11 @@ export function useListingForm<T>(pick: (listing: VendorListing) => T) {
   const [form, setFormState] = useState<T | null>(null);
   const seeded = useRef(false);
   const pickRef = useRef(pick);
+  const listingRef = useRef(listing);
 
   useEffect(() => {
     pickRef.current = pick;
+    listingRef.current = listing;
   });
 
   useEffect(() => {
@@ -29,7 +31,7 @@ export function useListingForm<T>(pick: (listing: VendorListing) => T) {
   }, [listing]);
 
   const reseed = () => {
-    if (listing) setFormState(pickRef.current(listing));
+    if (listingRef.current) setFormState(pickRef.current(listingRef.current));
   };
 
   const autosave = useListingAutosave(reseed);

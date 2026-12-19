@@ -21,6 +21,10 @@ type Props = {
 };
 
 export function Photo({ photo, sizes, mode = "intrinsic", priority, quality = 75, className, objectPosition }: Props) {
+  const blurProps = photo.blurDataURL?.trim()
+    ? { placeholder: "blur" as const, blurDataURL: photo.blurDataURL }
+    : {};
+
   if (mode === "cover") {
     return (
       <Image
@@ -30,8 +34,7 @@ export function Photo({ photo, sizes, mode = "intrinsic", priority, quality = 75
         sizes={sizes}
         priority={priority}
         quality={quality}
-        placeholder="blur"
-        blurDataURL={photo.blurDataURL}
+        {...blurProps}
         className={cn("object-cover", className)}
         style={objectPosition ? { objectPosition } : undefined}
       />
@@ -46,8 +49,7 @@ export function Photo({ photo, sizes, mode = "intrinsic", priority, quality = 75
       sizes={sizes}
       priority={priority}
       quality={quality}
-      placeholder="blur"
-      blurDataURL={photo.blurDataURL}
+      {...blurProps}
       className={cn("h-auto w-full", className)}
     />
   );

@@ -166,11 +166,32 @@ export async function backendSessionGet<T>(
   return backendJson<T>(path, { method: "GET", session, timeoutMs: 15_000 });
 }
 
+/** Authenticated /v1 request with a vendor session cookie. Never cached. */
+export async function backendSessionRequest<T>(
+  path: string,
+  options: {
+    method: "GET" | "POST" | "PATCH" | "DELETE";
+    session: string;
+    payload?: unknown;
+    query?: Record<string, string | number | boolean | undefined | null>;
+    timeoutMs?: number;
+  },
+): Promise<{ status: number; body: ApiSuccess<T> | ApiErrorBody }> {
+  return backendJson<T>(path, {
+    method: options.method,
+    session: options.session,
+    payload: options.payload,
+    query: options.query,
+    timeoutMs: options.timeoutMs ?? 20_000,
+  });
+}
+
 async function backendJson<T>(
   path: string,
   options: {
-    method: "GET" | "POST";
+    method: "GET" | "POST" | "PATCH" | "DELETE";
     payload?: unknown;
+    query?: Record<string, string | number | boolean | undefined | null>;
     forwardedFor?: string | null;
     session?: string | null;
     timeoutMs?: number;
@@ -180,8 +201,15 @@ async function backendJson<T>(
   if (!base) throw new Error("API_URL is not set");
 
   const url = joinUrl(base, path);
+  if (options.query) {
+    for (const [key, value] of Object.entries(options.query)) {
+      if (value === undefined || value === null || value === "") continue;
+      url.searchParams.set(key, String(value));
+    }
+  }
+  const hasBody = options.method === "POST" || options.method === "PATCH";
   const headers = apiHeaders(
-    options.method === "POST" ? { "Content-Type": "application/json" } : undefined,
+    hasBody ? { "Content-Type": "application/json" } : undefined,
   );
   const fwd = options.forwardedFor?.trim();
   if (fwd) headers["X-Forwarded-For"] = fwd;
@@ -195,7 +223,7 @@ async function backendJson<T>(
       {
         method: options.method,
         headers,
-        body: options.method === "POST" ? JSON.stringify(options.payload ?? {}) : undefined,
+        body: hasBody ? JSON.stringify(options.payload ?? {}) : undefined,
         cache: "no-store",
       },
       options.timeoutMs ?? FETCH_TIMEOUT_MS,

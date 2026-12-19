@@ -85,21 +85,21 @@ let categoriesCache: Category[] | null = null;
 let citiesCache: City[] | null = null;
 
 async function loadCategories(): Promise<Category[]> {
-  if (!categoriesCache) {
-    const rows = await backendGetSoft<Category[]>("categories", []);
-    categoriesCache = rows.map((c) => ({
-      ...c,
-      slug: c.slug as CategorySlug,
-    }));
-  }
-  return categoriesCache;
+  if (categoriesCache && categoriesCache.length > 0) return categoriesCache;
+  const rows = await backendGetSoft<Category[]>("categories", []);
+  const mapped = rows.map((c) => ({
+    ...c,
+    slug: c.slug as CategorySlug,
+  }));
+  if (mapped.length > 0) categoriesCache = mapped;
+  return mapped;
 }
 
 async function loadCities(): Promise<City[]> {
-  if (!citiesCache) {
-    citiesCache = await backendGetSoft<City[]>("cities", []);
-  }
-  return citiesCache;
+  if (citiesCache && citiesCache.length > 0) return citiesCache;
+  const rows = await backendGetSoft<City[]>("cities", []);
+  if (rows.length > 0) citiesCache = rows;
+  return rows;
 }
 
 async function vendorCounts(): Promise<VendorListValue["counts"]> {

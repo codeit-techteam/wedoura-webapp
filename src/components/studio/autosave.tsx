@@ -12,7 +12,7 @@ import {
 } from "react";
 import type { VendorListing } from "@/data/types";
 import { cn } from "@/lib/cn";
-import { updateMyListing } from "@/lib/vendor-api";
+import { reloadMyListing, updateMyListing } from "@/lib/vendor-api";
 
 export type SaveStatus = "idle" | "saving" | "saved" | "error";
 
@@ -207,15 +207,30 @@ export function SaveState({ status, error, className }: { status: SaveStatus; er
   );
 }
 
-/** Sticky bar when a form has unsaved changes. */
+/** Sticky bar when a form has unsaved changes or a save error (including 409 newer-version conflicts). */
 export function StudioSaveBar() {
-  const { dirty, status, flush, discard } = useDirty();
+  const { dirty, status, error, flush, discard } = useDirty();
   if (!dirty && status !== "error") return null;
+
+  const isConflict = Boolean(error && /newer version|updated elsewhere/i.test(error));
 
   return (
     <div className="studio-savebar" role="status">
-      <p className="font-sans text-[length:var(--text-dash-body)] text-ink">You have unsaved changes</p>
+      <p className="font-sans text-[length:var(--text-dash-body)] text-ink">
+        {status === "error" ? (error ?? "Could not save your changes.") : "You have unsaved changes"}
+      </p>
       <div className="flex flex-wrap items-center gap-3">
+        {isConflict ? (
+          <button
+            type="button"
+            className="studio-btn"
+            onClick={() => {
+              void reloadMyListing().then(() => discard());
+            }}
+          >
+            Reload latest
+          </button>
+        ) : null}
         <button type="button" className="studio-btn-ghost" onClick={discard}>
           Discard
         </button>

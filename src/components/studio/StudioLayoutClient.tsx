@@ -7,10 +7,10 @@ import { AccountStatusScreen } from "@/components/studio/StatusScreens";
 import { StudioShell } from "@/components/studio/StudioShell";
 import { Skeleton } from "@/components/ui/Skeleton";
 import type { VendorAccount } from "@/data/types";
-import { DEMO_EMAIL, DEMO_PASSWORD } from "@/lib/demo-credentials";
+import { hydrateRemoteVendorStudio } from "@/lib/remote-vendor-store";
 import { meToAccount, vendorMeRemote } from "@/lib/vendor-auth-client";
 import type { VendorMe } from "@/lib/vendor-me";
-import { login, useMyAccount, useMyListing, useSessionHydrated } from "@/lib/vendor-api";
+import { useMyAccount, useMyListing, useSessionHydrated } from "@/lib/vendor-api";
 
 /**
  * The portal gate and shell. Logged-out visitors go to /vendor/login; applied,
@@ -75,8 +75,8 @@ function RemoteStudioGate({ children }: { children: ReactNode }) {
         router.replace("/vendor/login");
         return;
       }
-      if (result.value.status === "approved") {
-        await login(DEMO_EMAIL, DEMO_PASSWORD);
+      if (result.value.status === "approved" && result.value.document?.status !== "rejected") {
+        await hydrateRemoteVendorStudio(meToAccount(result.value) as VendorAccount);
       }
       if (!cancelled) {
         setMe(result.value);

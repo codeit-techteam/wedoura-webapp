@@ -6,6 +6,8 @@ import { getWedding, listAllCities, listWeddings } from "@/lib/api";
 import { weddingSchema } from "@/lib/schema";
 import { pageMeta } from "@/lib/seo";
 
+export const dynamic = "force-dynamic";
+
 export async function generateStaticParams() {
   const { items } = await listWeddings({ limit: 10000 });
   return items.map((w) => ({ slug: w.slug }));

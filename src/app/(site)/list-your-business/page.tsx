@@ -4,6 +4,8 @@ import { listAllCategories, listAllCities, listFeatured } from "@/lib/api";
 import { isRemoteApi } from "@/lib/api-config";
 import { pageMeta } from "@/lib/seo";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = pageMeta({
   title: "List Your Business",
   description: "Show your work to couples who are looking. A Wedoura profile is your portfolio, pricing and a direct line.",

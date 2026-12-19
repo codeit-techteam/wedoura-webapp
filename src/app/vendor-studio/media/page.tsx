@@ -13,6 +13,7 @@ import { ScreenSkeleton, moveItem, useListingForm } from "@/components/studio/sc
 import { Clapperboard, GripVertical, Images } from "lucide-react";
 import type { Album, Film, Photo } from "@/data/types";
 import { publicProfileHref } from "@/lib/studio-profile-nav";
+import { isRemoteStudio } from "@/lib/vendor-api";
 import { isValidVideoLink, parseVideoLink } from "@/lib/video-link";
 
 type Form = {
@@ -75,7 +76,7 @@ const emptyAlbum = (baseCity: string): Album => ({
 });
 
 export default function MediaPage() {
-  const { listing, form, apply } = useListingForm<Form>((l) => ({
+  const { listing, form, setForm, apply } = useListingForm<Form>((l) => ({
     portfolio: l.portfolio,
     cover: l.cover,
     avatar: l.avatar,
@@ -219,6 +220,7 @@ export default function MediaPage() {
 
   function saveFilmDrawer() {
     if (!filmDraft || filmIndex === null) return;
+    if (filmIndex === -1 && form!.films.length >= 10) return setFilmMsg("You can add at most 10 films.");
     if (!filmDraft.title.trim()) return setFilmMsg("Give the film a title.");
     if (!isValidVideoLink(filmDraft.youtubeUrl)) return setFilmMsg("A valid YouTube or Vimeo link (https://…).");
     if (!filmDraft.poster) return setFilmMsg("Choose a poster from your photos or use a YouTube link.");
@@ -264,6 +266,18 @@ export default function MediaPage() {
         <PhotoManager
           photos={form.portfolio}
           onChange={updatePortfolio}
+          onUploaded={(added) => {
+            if (isRemoteStudio()) {
+              setForm((f) => {
+                if (!f) return f;
+                const seen = new Set(f.portfolio.map((p) => p.id));
+                const fresh = added.filter((p) => !seen.has(p.id));
+                return { ...f, portfolio: [...f.portfolio, ...fresh] };
+              });
+            } else {
+              updatePortfolio([...form.portfolio, ...added]);
+            }
+          }}
           cover={form.cover}
           onSetCover={setCover}
           highlights={form.cardPhotos}

@@ -564,7 +564,8 @@ export interface WeddingSubmission {
   /** Couple gave permission to publish. */
   permission: true;
   note?: string;
-  status: "pending" | "featured" | "declined";
+  adminNote?: string;
+  status: "pending" | "featured" | "declined" | "edits_requested";
   submittedAt: string;
 }
 
