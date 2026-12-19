@@ -8,7 +8,7 @@ import { ScreenSkeleton } from "@/components/studio/screen";
 import { STATUS_EXPLANATION, StatusBadge } from "@/components/studio/status";
 import type { Inquiry } from "@/data/types";
 import { INQUIRY_STATUS_LABEL, inquiryWeddingLabel } from "@/lib/inquiry";
-import { useMyInquiries, useMyListing } from "@/lib/vendor-api";
+import { useMyInquiries, useMyListing, useMyOverview } from "@/lib/vendor-api";
 
 function daysAgo(iso: string): number {
   const then = new Date(iso).getTime();
@@ -59,6 +59,7 @@ function ProgressRing({ pct }: { pct: number }) {
 export default function OverviewPage() {
   const listing = useMyListing();
   const inquiries = useMyInquiries();
+  const overview = useMyOverview();
   if (!listing) return <ScreenSkeleton />;
 
   const items = computeChecklist(listing);
@@ -67,17 +68,19 @@ export default function OverviewPage() {
   const unfinished = items.filter((item) => !item.done);
 
   const year = new Date().getFullYear();
-  const newLast7 = inquiries.filter((i) => daysAgo(i.createdAt) <= 7).length;
-  const awaitingReply = inquiries.filter((i) => i.status === "new").length;
-  const bookedThisYear = inquiries.filter((i) => {
-    if (i.status !== "booked") return false;
-    const y = new Date(i.updatedAt || i.createdAt).getFullYear();
-    return y === year;
-  }).length;
+  const newLast7 = overview ? overview.newLast7Days : inquiries.filter((i) => daysAgo(i.createdAt) <= 7).length;
+  const awaitingReply = overview ? overview.awaitingReply : inquiries.filter((i) => i.status === "new").length;
+  const bookedThisYear = overview
+    ? overview.bookedThisYear
+    : inquiries.filter((i) => {
+        if (i.status !== "booked") return false;
+        const y = new Date(i.updatedAt || i.createdAt).getFullYear();
+        return y === year;
+      }).length;
 
-  const latest = [...inquiries]
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(0, 5);
+  const latest = overview
+    ? overview.latestEnquiries.slice(0, 5)
+    : [...inquiries].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
 
   const stats = [
     { label: "New enquiries", hint: "Last 7 days", value: String(newLast7) },
@@ -100,6 +103,12 @@ export default function OverviewPage() {
         <p className="mt-3 max-w-prose text-[length:var(--text-dash-body)] text-mute">
           {STATUS_EXPLANATION[listing.status]}
         </p>
+        {listing.status === "changes_requested" && listing.reviewNote ? (
+          <div className="mt-4 border-l-2 border-gold bg-sand/50 px-4 py-3" role="note" aria-label="Changes requested note">
+            <p className="label text-gold-deep">Note from Wedoura</p>
+            <p className="mt-1 text-[length:var(--text-dash-body)] text-ink">{listing.reviewNote}</p>
+          </div>
+        ) : null}
       </section>
 
       <div className="grid gap-4 sm:grid-cols-3">

@@ -15,6 +15,8 @@ import { pickParams } from "@/lib/url";
  * segment. Only pairs with a published vendor exist (sitemap + links agree).
  */
 
+export const dynamic = "force-dynamic";
+
 export async function generateStaticParams() {
   // With API_URL, pairs are resolved on demand (needs a live API at request time).
   if (isRemoteApi()) return [];

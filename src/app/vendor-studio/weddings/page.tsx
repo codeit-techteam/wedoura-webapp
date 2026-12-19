@@ -6,17 +6,20 @@ import { EmptyState } from "@/components/studio/EmptyState";
 import { Field, inputClass } from "@/components/studio/Field";
 import { ScreenSkeleton, useListingForm } from "@/components/studio/screen";
 import type { WeddingSubmission } from "@/data/types";
+import { submitWeddingSubmission } from "@/lib/vendor-api";
 
 const STATUS_LABEL: Record<WeddingSubmission["status"], string> = {
   pending: "Pending review",
-  featured: "Featured",
-  declined: "Declined",
+  edits_requested: "Edits requested",
+  featured: "Published",
+  declined: "Rejected",
 };
 
 export default function WeddingsPage() {
-  const { form, apply } = useListingForm<{ weddingSubmissions: WeddingSubmission[] }>((l) => ({
+  const { listing } = useListingForm<{ weddingSubmissions: WeddingSubmission[] }>((l) => ({
     weddingSubmissions: l.weddingSubmissions ?? [],
   }));
+  const submissions = listing?.weddingSubmissions ?? [];
   const [open, setOpen] = useState(false);
   const [coupleNames, setCoupleNames] = useState("");
   const [weddingMonth, setWeddingMonth] = useState("");
@@ -26,9 +29,9 @@ export default function WeddingsPage() {
   const [permission, setPermission] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  if (!form) return <ScreenSkeleton />;
+  if (!listing) return <ScreenSkeleton />;
 
-  function submit() {
+  async function submit() {
     if (!coupleNames.trim() || !weddingMonth || !venue.trim() || !city.trim()) {
       setFormError("Names, month, venue and city are required.");
       return;
@@ -38,19 +41,18 @@ export default function WeddingsPage() {
       return;
     }
     setFormError(null);
-    const row: WeddingSubmission = {
-      id: `ws-${Date.now().toString(36)}`,
+    const res = await submitWeddingSubmission({
       coupleNames: coupleNames.trim(),
       weddingMonth,
       venue: venue.trim(),
       city: city.trim(),
       note: note.trim() || undefined,
-      permission: true,
-      status: "pending",
-      submittedAt: new Date().toISOString(),
-    };
-    const weddingSubmissions = [...form!.weddingSubmissions, row];
-    apply({ weddingSubmissions }, { weddingSubmissions });
+      couplePermission: true,
+    });
+    if (!res.ok) {
+      setFormError(res.error);
+      return;
+    }
     setOpen(false);
     setCoupleNames("");
     setWeddingMonth("");
@@ -130,7 +132,7 @@ export default function WeddingsPage() {
       ) : null}
 
       <div className="mt-10">
-        {form.weddingSubmissions.length === 0 ? (
+        {submissions.length === 0 ? (
           <EmptyState
             icon={Heart}
             title="No submissions yet. Add a wedding the couple has agreed you can share."
@@ -142,7 +144,7 @@ export default function WeddingsPage() {
           />
         ) : (
           <ul className="grid gap-4">
-            {form.weddingSubmissions.map((w) => (
+            {submissions.map((w) => (
               <li key={w.id} className="studio-card">
                 <div className="flex flex-wrap items-baseline justify-between gap-3">
                   <h2 className="studio-section-title">{w.coupleNames}</h2>
@@ -152,6 +154,12 @@ export default function WeddingsPage() {
                   {w.weddingMonth} · {w.venue}, {w.city}
                 </p>
                 {w.note ? <p className="mt-3 text-mute">{w.note}</p> : null}
+                {w.adminNote ? (
+                  <div className="mt-3 border-l-2 border-gold bg-sand/50 px-3 py-2" role="note">
+                    <p className="label text-gold-deep">Note from Wedoura</p>
+                    <p className="mt-1 text-small text-ink">{w.adminNote}</p>
+                  </div>
+                ) : null}
               </li>
             ))}
           </ul>

@@ -30,10 +30,32 @@ export default function ProfileBusinessPage() {
   const [submitMsg, setSubmitMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    void Promise.all([listAllCategories(), listAllCities()]).then(([cats, cts]) => {
-      setCategories(cats);
-      setCities(cts);
-    });
+    let active = true;
+    void fetch("/api/catalogue")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { categories?: Category[]; cities?: City[] } | null) => {
+        if (!active) return;
+        if (data?.categories?.length && data?.cities?.length) {
+          setCategories(data.categories);
+          setCities(data.cities);
+          return;
+        }
+        return Promise.all([listAllCategories(), listAllCities()]).then(([cats, cts]) => {
+          if (!active) return;
+          setCategories(cats);
+          setCities(cts);
+        });
+      })
+      .catch(() => {
+        void Promise.all([listAllCategories(), listAllCities()]).then(([cats, cts]) => {
+          if (!active) return;
+          setCategories(cats);
+          setCities(cts);
+        });
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const { listing, form, apply } = useListingForm<Form>((l) => ({
@@ -211,6 +233,12 @@ export default function ProfileBusinessPage() {
           When your profile feels ready, send it to Wedoura. Photos and films you add while published wait for
           approval.
         </p>
+        {listing.status === "changes_requested" && listing.reviewNote ? (
+          <div className="mt-4 border-l-2 border-gold bg-white px-4 py-3" role="note" aria-label="Changes requested note">
+            <p className="label text-gold-deep">Changes requested</p>
+            <p className="mt-1 text-[length:var(--text-dash-body)] text-ink">{listing.reviewNote}</p>
+          </div>
+        ) : null}
         <button
           type="button"
           className="mt-6 min-h-12 bg-ink px-6 font-sans text-button font-medium tracking-button text-ivory uppercase disabled:opacity-40"

@@ -114,8 +114,9 @@ export function PhotoViewer({ photos, index, onChange, onClose, layoutPrefix = "
                   fill
                   sizes="100vw"
                   quality={90}
-                  placeholder="blur"
-                  blurDataURL={photo.blurDataURL}
+                  {...(photo.blurDataURL?.trim()
+                    ? { placeholder: "blur" as const, blurDataURL: photo.blurDataURL }
+                    : {})}
                   className="object-contain select-none"
                   draggable={false}
                   priority

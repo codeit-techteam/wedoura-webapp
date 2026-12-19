@@ -12,13 +12,16 @@ import type { Photo } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { useIsDesktop } from "@/lib/media";
 import { MIN_PANORAMA_WIDTH } from "@/lib/panorama";
-import { filesFromDataTransfer, MIN_LONG_EDGE, processPhotoFile } from "@/lib/upload";
+import { filesFromDataTransfer, MIN_LONG_EDGE } from "@/lib/upload";
+import { uploadListingPhoto } from "@/lib/vendor-api";
 
 type UploadingFile = { key: string; name: string; progress: number };
 
 type Props = {
   photos: Photo[];
   onChange: (photos: Photo[]) => void;
+  /** Called after upload completes so remote mode can sync local state without firing a redundant PATCH. */
+  onUploaded?: (added: Photo[]) => void;
   cover?: Photo;
   onSetCover: (photo: Photo) => void;
   highlights: Photo[];
@@ -39,6 +42,7 @@ type Props = {
 export function PhotoManager({
   photos,
   onChange,
+  onUploaded,
   cover,
   onSetCover,
   highlights,
@@ -71,24 +75,33 @@ export function PhotoManager({
     const list = Array.from(files);
     if (list.length === 0) return;
     setRejected([]);
-    const entries = list.map((f, i) => ({ key: `${Date.now()}-${i}`, name: f.name, progress: 0 }));
+    const MAX_PHOTOS = 100;
+    const room = Math.max(0, MAX_PHOTOS - photos.length);
+    if (room === 0) {
+      setRejected([`You can upload at most ${MAX_PHOTOS} photos.`]);
+      return;
+    }
+    const allowed = list.slice(0, room);
+    const overflow = list.length > room ? [`You can upload at most ${MAX_PHOTOS} photos.`] : [];
+    const entries = allowed.map((f, i) => ({ key: `${Date.now()}-${i}`, name: f.name, progress: 0 }));
     setUploading((u) => [...u, ...entries]);
 
-    const tick = setInterval(() => {
-      setUploading((u) => u.map((e) => ({ ...e, progress: Math.min(90, e.progress + 18) })));
-    }, 180);
-
     const added: Photo[] = [];
-    const errors: string[] = [];
-    for (const [i, file] of list.entries()) {
-      const result = await processPhotoFile(file);
+    const errors: string[] = [...overflow];
+    for (const [i, file] of allowed.entries()) {
+      const key = entries[i].key;
+      const result = await uploadListingPhoto(file, (pct) => {
+        setUploading((u) => u.map((e) => (e.key === key ? { ...e, progress: pct } : e)));
+      });
       if (result.ok) added.push(result.photo);
       else errors.push(result.error);
-      setUploading((u) => u.map((e) => (e.key === entries[i].key ? { ...e, progress: 100 } : e)));
+      setUploading((u) => u.map((e) => (e.key === key ? { ...e, progress: 100 } : e)));
     }
-    clearInterval(tick);
     setTimeout(() => setUploading((u) => u.filter((e) => !entries.some((n) => n.key === e.key))), 400);
-    if (added.length) onChange([...photos, ...added]);
+    if (added.length) {
+      if (onUploaded) onUploaded(added);
+      else onChange([...photos, ...added]);
+    }
     if (errors.length) setRejected(errors);
   }
 

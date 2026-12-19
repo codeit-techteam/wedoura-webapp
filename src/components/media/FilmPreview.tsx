@@ -30,8 +30,8 @@ export function FilmPreview({ film, sizes, eyebrow, className }: Props) {
   const reduce = useReducedMotion();
   const [open, setOpen] = useState(false);
   const [playing, setPlaying] = useState(false);
-  const hasPreview = film.previewSrc.length > 0;
-  const hasFull = film.fullSrc.length > 0;
+  const hasPreview = (film.previewSrc ?? "").length > 0;
+  const hasFull = (film.fullSrc ?? "").length > 0;
 
   // The effect only drives the element; `playing` follows the video's own
   // play/pause events so the poster fades out exactly when frames appear.

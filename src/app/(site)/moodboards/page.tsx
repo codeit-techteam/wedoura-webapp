@@ -7,6 +7,8 @@ import { Label } from "@/components/ui/Label";
 import { listAllCities } from "@/lib/api";
 import { pageMeta } from "@/lib/seo";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = pageMeta({
   title: "Moodboards",
   description: "Your moodboard of vendors and real weddings, kept on this device.",
