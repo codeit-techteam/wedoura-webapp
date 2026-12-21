@@ -51,6 +51,12 @@ import { listings } from "@/data/vendors";
 import { isRemoteApi } from "@/lib/api-config";
 import * as remote from "@/lib/api-remote";
 import { listingToDetail, listingToSummary } from "@/lib/listing-view";
+import { isSanityConfigured } from "@/lib/sanity";
+import {
+  sanityArticleCategories,
+  sanityGetArticle,
+  sanityListArticles,
+} from "@/lib/sanity-content";
 
 /* ----------------------------------------------------------- internals */
 
@@ -413,6 +419,19 @@ export interface GalleryItem {
 }
 
 export async function listGalleryPhotos(page = 1, limit = 100, category?: CategorySlug | string): Promise<Paged<GalleryItem>> {
+  if (isRemoteApi()) {
+    const vendors = await remote.remoteListVendors({ category, limit: 500 });
+    const seen = new Set<string>();
+    const items: GalleryItem[] = [];
+    for (const vendor of vendors.items) {
+      for (const photo of vendor.stripPhotos) {
+        if (seen.has(photo.id) || photo.projection === "equirectangular") continue;
+        seen.add(photo.id);
+        items.push({ photo, vendor: { slug: vendor.slug, name: vendor.name }, category: vendor.category });
+      }
+    }
+    return paginate(items, page, limit);
+  }
   const byPhoto = new Map<string, { slug: string; name: string; category: CategorySlug }>();
   for (const listing of published()) {
     const owned = [listing.cover, ...listing.cardPhotos, ...listing.portfolio].filter(
@@ -440,6 +459,11 @@ export async function listGalleryPhotos(page = 1, limit = 100, category?: Catego
   return paginate(items, page, limit);
 }
 
+/** The bundled placeholder photographs, for the internal styleguide only (never live data). */
+export async function listStyleguidePhotos(): Promise<Photo[]> {
+  return photoList;
+}
+
 /* ------------------------------------------------------------ weddings */
 
 export interface WeddingListParams {
@@ -452,8 +476,24 @@ export interface WeddingListParams {
   limit?: number;
 }
 
-/** Featured story first, then newest; the cover story is always item one. */
+/** Lists from Sanity fall back to empty when it cannot be reached, so a build never fails on it. */
+async function sanitySoft<T>(label: string, load: () => Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await load();
+  } catch (err) {
+    console.warn(`[sanity] soft-fail ${label}:`, err instanceof Error ? err.message : err);
+    return fallback;
+  }
+}
+
+function emptyPage<T>(params: { page?: number }): Paged<T> {
+  return { items: [], total: 0, page: Math.max(1, params.page ?? 1), pageCount: 1 };
+}
+
+/** Featured story first, then newest; the cover story is always item one.
+ *  Live site: stories written in wedoura-admin (GET /v1/real-weddings). */
 export async function listWeddings(params: WeddingListParams = {}): Promise<Paged<RealWedding>> {
+  if (isRemoteApi()) return remote.remoteListWeddings(params);
   const all = realWeddings
     .filter(
       (w) =>
@@ -466,11 +506,15 @@ export async function listWeddings(params: WeddingListParams = {}): Promise<Page
 }
 
 export async function getWedding(slug: string): Promise<RealWedding | undefined> {
-  const wedding = realWeddings.find((w) => w.slug === slug);
+  const wedding = isRemoteApi()
+    ? await remote.remoteGetWedding(slug)
+    : realWeddings.find((w) => w.slug === slug);
   if (!wedding) return undefined;
   // Credits keep their names, but only published vendors keep a link: the
   // published-only rule applies to links and lists, not to erasing names.
-  const publishedSlugs = new Set(published().map((l) => l.slug));
+  const publishedSlugs = await publishedSlugSet(
+    wedding.credits.map((c) => c.venueSlug ?? c.vendorSlug).filter((s): s is string => Boolean(s)),
+  );
   return {
     ...wedding,
     credits: wedding.credits.map((c) => {
@@ -481,6 +525,7 @@ export async function getWedding(slug: string): Promise<RealWedding | undefined>
 }
 
 export async function listWeddingStyles(): Promise<string[]> {
+  if (isRemoteApi()) return remote.remoteListWeddingStyles();
   return [...new Set(realWeddings.map((w) => w.style))].sort();
 }
 
@@ -493,6 +538,13 @@ export interface ArticleListParams {
 }
 
 export async function listArticles(params: ArticleListParams = {}): Promise<Paged<BlogPost>> {
+  if (isSanityConfigured()) {
+    return sanitySoft(
+      "listArticles",
+      () => sanityListArticles({ ...params, limit: params.limit ?? 50 }),
+      emptyPage<BlogPost>(params),
+    );
+  }
   const all = [...blogPosts]
     .filter((p) => !params.category || p.category.toLowerCase() === params.category.toLowerCase())
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -500,11 +552,13 @@ export async function listArticles(params: ArticleListParams = {}): Promise<Page
 }
 
 export async function getArticle(slug: string): Promise<BlogPost | undefined> {
+  if (isSanityConfigured()) return sanityGetArticle(slug);
   return blogPosts.find((p) => p.slug === slug);
 }
 
 /** Distinct article categories, for the blog tabs. */
 export async function listArticleCategories(): Promise<string[]> {
+  if (isSanityConfigured()) return sanitySoft("listArticleCategories", sanityArticleCategories, []);
   return [...new Set(blogPosts.map((p) => p.category))];
 }
 
@@ -602,14 +656,44 @@ export async function getHoneymoonPackage(slug: string): Promise<HoneymoonPackag
   const pkg = honeymoonPackages.find((item) => item.slug === slug);
   if (!pkg) return undefined;
   // Drop vendorSlug when the agency is not published.
-  if (pkg.vendorSlug && !published().some((l) => l.slug === pkg.vendorSlug)) {
+  if (pkg.vendorSlug && !(await publishedSlugSet([pkg.vendorSlug])).has(pkg.vendorSlug)) {
     return { ...pkg, vendorSlug: undefined };
   }
   return pkg;
 }
 
+/** Which of these vendor slugs belong to published listings. */
+async function publishedSlugSet(slugs: string[]): Promise<Set<string>> {
+  if (slugs.length === 0) return new Set();
+  if (isRemoteApi()) {
+    const found = await remote.remoteGetVendorSummariesBySlugs([...new Set(slugs)]);
+    return new Set(found.map((v) => v.slug));
+  }
+  return new Set(published().map((l) => l.slug));
+}
+
+function hotelMatchesMood(detail: VendorDetail, mood?: string): boolean {
+  if (detail.travel?.kind !== "hotel") return false;
+  if (!mood) return true;
+  const moods = detail.travel.moods;
+  const m = mood.toLowerCase();
+  return !moods?.length || moods.some((x) => x.toLowerCase() === m);
+}
+
 /** Published hotel listings for the honeymoon stays directory. */
 export async function listStays(params: { mood?: string; limit?: number } = {}): Promise<VendorSummary[]> {
+  if (isRemoteApi()) {
+    // Only hotels that filled in their honeymoon details have a stay page.
+    const hotels = await remote.remoteListVendors({ category: "hotels", limit: 60 });
+    const details = await Promise.all(hotels.items.map((h) => remote.remoteGetVendor(h.slug)));
+    const keep = new Set(
+      details
+        .filter((d): d is VendorDetail => d !== undefined && hotelMatchesMood(d, params.mood))
+        .map((d) => d.slug),
+    );
+    const stays = hotels.items.filter((h) => keep.has(h.slug));
+    return stays.slice(0, params.limit ?? stays.length);
+  }
   let hotels = published().filter((l) => l.category === "hotels" && l.travel?.kind === "hotel");
   if (params.mood) {
     const m = params.mood.toLowerCase();
@@ -624,6 +708,10 @@ export async function listStays(params: { mood?: string; limit?: number } = {}):
 }
 
 export async function getStay(slug: string): Promise<VendorDetail | undefined> {
+  if (isRemoteApi()) {
+    const detail = await remote.remoteGetVendor(slug);
+    return detail && detail.category === "hotels" && hotelMatchesMood(detail) ? detail : undefined;
+  }
   const listing = published().find(
     (l) => l.slug === slug && l.category === "hotels" && l.travel?.kind === "hotel",
   );

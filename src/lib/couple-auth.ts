@@ -3,8 +3,11 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Couple / member session (localStorage mock). Separate from the vendor
- * mock-store session. Demos: couple@gmail.com and soulmates@gmail.com / 123456.
+ * Couple / member session. Sample mode is a localStorage mock (demos:
+ * couple@gmail.com and soulmates@gmail.com / 123456). On the live site the
+ * httpOnly session cookie is the sign-in; this store only keeps a display copy
+ * of the account (`remote: true`, never the password), refreshed from
+ * GET /v1/me/couple.
  */
 export const COUPLE_DEMO_EMAIL = "couple@gmail.com";
 export const COUPLE_DEMO_PASSWORD = "123456";
@@ -29,6 +32,32 @@ export type CoupleAccount = {
   city: string;
   onboarded: boolean;
   notifications: CoupleNotification[];
+  /** Live-site account backed by the API session. */
+  remote?: boolean;
+};
+
+/** GET /v1/me/couple */
+export type CoupleMe = {
+  id: string;
+  email: string;
+  names: string;
+  weddingMonth: string;
+  city: string;
+  onboarded: boolean;
+  shortlist: string[];
+  enquiryCount: number;
+};
+
+/** GET /v1/me/couple/enquiries */
+export type CoupleEnquiry = {
+  id: string;
+  vendorName: string;
+  vendorSlug?: string;
+  createdAt: string;
+  weddingMonth?: string;
+  city: string;
+  message: string;
+  status: "new" | "replied" | "booked" | "closed";
 };
 
 const EMPTY: CoupleAccount | null = null;
@@ -150,7 +179,134 @@ export function getCoupleEmail(): string | null {
 
 export type CoupleAuthResult =
   | { ok: true; value: CoupleAccount }
-  | { ok: false; error: string };
+  | { ok: false; error: string; code?: string };
+
+/** True when a live-site couple is signed in (the API keeps their shortlist). */
+export function isRemoteCoupleSignedIn(): boolean {
+  if (typeof window === "undefined") return false;
+  return getSnapshot()?.remote === true;
+}
+
+type Envelope<T> =
+  | { ok: true; value: T }
+  | { ok: false; error?: { code?: string; message?: string; fields?: Record<string, string> } | string };
+
+async function remoteJson<T>(
+  path: string,
+  init?: { method?: string; body?: unknown },
+): Promise<{ ok: true; value: T } | { ok: false; error: string; code?: string; status: number }> {
+  try {
+    const res = await fetch(path, {
+      method: init?.method ?? "GET",
+      headers: {
+        Accept: "application/json",
+        ...(init?.body !== undefined ? { "Content-Type": "application/json" } : {}),
+      },
+      body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
+    });
+    const data = (await res.json()) as Envelope<T>;
+    if (data.ok) return { ok: true, value: data.value };
+    const err = data.error;
+    if (typeof err === "string") return { ok: false, error: err, status: res.status };
+    const fields = err?.fields ? Object.values(err.fields).join(" ") : "";
+    return {
+      ok: false,
+      error: fields || err?.message || "Something went wrong. Please try again.",
+      code: err?.code,
+      status: res.status,
+    };
+  } catch {
+    return { ok: false, error: "Could not reach the server. Please try again.", status: 0 };
+  }
+}
+
+function fromMe(me: CoupleMe): CoupleAccount {
+  return {
+    email: me.email,
+    password: "",
+    names: me.names,
+    weddingMonth: me.weddingMonth,
+    city: me.city,
+    onboarded: me.onboarded,
+    notifications: [],
+    remote: true,
+  };
+}
+
+async function remoteSession(
+  action: "sign-in" | "sign-up",
+  email: string,
+  password: string,
+  keepSignedIn: boolean,
+): Promise<CoupleAuthResult & { shortlist?: string[] }> {
+  const res = await remoteJson<{ account: CoupleMe }>(`/api/auth/couple/${action}`, {
+    method: "POST",
+    body: { email: email.trim(), password, keepSignedIn },
+  });
+  if (!res.ok) return { ok: false, error: res.error, code: res.code };
+  const account = fromMe(res.value.account);
+  write(account);
+  return { ok: true, value: account, shortlist: res.value.account.shortlist };
+}
+
+/** POST /v1/auth/couple/sign-in (COUP-02). Errors carry `no_account`, `wrong_password`, `vendor_account`… */
+export function coupleSignInRemote(email: string, password: string, keepSignedIn: boolean) {
+  return remoteSession("sign-in", email, password, keepSignedIn);
+}
+
+/** POST /v1/auth/couple/sign-up (COUP-01): email and password (8+), names come at onboarding. */
+export function coupleSignUpRemote(email: string, password: string, keepSignedIn: boolean) {
+  return remoteSession("sign-up", email, password, keepSignedIn);
+}
+
+/** POST /v1/auth/couple/google (COUP-03): `credential` is the Google Identity Services ID token. */
+export async function coupleGoogleRemote(
+  credential: string,
+  keepSignedIn: boolean,
+): Promise<CoupleAuthResult & { shortlist?: string[] }> {
+  const res = await remoteJson<{ account: CoupleMe }>("/api/auth/couple/google", {
+    method: "POST",
+    body: { credential, keepSignedIn },
+  });
+  if (!res.ok) return { ok: false, error: res.error, code: res.code };
+  const account = fromMe(res.value.account);
+  write(account);
+  return { ok: true, value: account, shortlist: res.value.account.shortlist };
+}
+
+/** GET /v1/me/couple — refreshes the display copy; signs out locally when the session is gone. */
+export async function refreshCoupleAccount(): Promise<CoupleMe | null> {
+  if (!isRemoteCoupleSignedIn()) return null;
+  const res = await remoteJson<CoupleMe>("/api/me/couple");
+  if (!res.ok) {
+    if (res.status === 401 || res.status === 403) write(null);
+    return null;
+  }
+  write(fromMe(res.value));
+  return res.value;
+}
+
+/** GET /v1/me/couple/enquiries (COUP-10). */
+export async function listMyCoupleEnquiries(): Promise<CoupleEnquiry[]> {
+  const res = await remoteJson<CoupleEnquiry[]>("/api/me/couple/enquiries");
+  return res.ok ? res.value : [];
+}
+
+/** POST /v1/me/couple/delete (COUP-12): the couple types DELETE to confirm. */
+export async function deleteCoupleAccountRemote(confirm: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const res = await remoteJson<{ deleted: true }>("/api/me/couple/delete", {
+    method: "POST",
+    body: { confirm },
+  });
+  if (!res.ok) return { ok: false, error: res.error };
+  try {
+    await fetch("/api/auth/sign-out", { method: "POST" });
+  } catch {
+    /* the account is gone either way */
+  }
+  write(null);
+  return { ok: true };
+}
 
 /** Email/password login. Demo credentials always work and seed the sample couple. */
 export async function coupleLogin(emailRaw: string, password: string): Promise<CoupleAuthResult> {
@@ -202,6 +358,13 @@ export async function coupleLoginWithGoogle(): Promise<CoupleAuthResult> {
 }
 
 export async function coupleLogout(): Promise<void> {
+  if (isRemoteCoupleSignedIn()) {
+    try {
+      await fetch("/api/auth/sign-out", { method: "POST" });
+    } catch {
+      /* local sign-out still happens */
+    }
+  }
   write(null);
 }
 
@@ -212,6 +375,16 @@ export async function completeCoupleOnboarding(input: {
 }): Promise<CoupleAuthResult> {
   const current = getSnapshot();
   if (!current) return { ok: false, error: "Please log in first." };
+  if (current.remote) {
+    const res = await remoteJson<CoupleMe>("/api/me/couple/onboarding", {
+      method: "POST",
+      body: { ...input, termsAccepted: true },
+    });
+    if (!res.ok) return { ok: false, error: res.error, code: res.code };
+    const account = fromMe(res.value);
+    write(account);
+    return { ok: true, value: account };
+  }
   const next: CoupleAccount = {
     ...current,
     names: input.names.trim(),
@@ -241,6 +414,13 @@ export async function updateCoupleDetails(input: {
 }): Promise<CoupleAuthResult> {
   const current = getSnapshot();
   if (!current) return { ok: false, error: "Please log in first." };
+  if (current.remote) {
+    const res = await remoteJson<CoupleMe>("/api/me/couple", { method: "PATCH", body: input });
+    if (!res.ok) return { ok: false, error: res.error, code: res.code };
+    const account = fromMe(res.value);
+    write(account);
+    return { ok: true, value: account };
+  }
   const next: CoupleAccount = {
     ...current,
     names: input.names.trim(),

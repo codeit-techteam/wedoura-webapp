@@ -1,12 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { Heart } from "lucide-react";
+import { Heart, X } from "lucide-react";
+import { Photo as PhotoImg } from "@/components/media/Photo";
 import { EmptyState } from "@/components/studio/EmptyState";
 import { Field, inputClass } from "@/components/studio/Field";
 import { ScreenSkeleton, useListingForm } from "@/components/studio/screen";
-import type { WeddingSubmission } from "@/data/types";
-import { submitWeddingSubmission } from "@/lib/vendor-api";
+import type { Photo, WeddingSubmission } from "@/data/types";
+import { submitWeddingSubmission, uploadSubmissionPhoto } from "@/lib/vendor-api";
+
+const MAX_PHOTOS = 24;
+
+function newSubmissionKey(): string {
+  return `ws${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+}
 
 const STATUS_LABEL: Record<WeddingSubmission["status"], string> = {
   pending: "Pending review",
@@ -27,9 +34,33 @@ export default function WeddingsPage() {
   const [city, setCity] = useState("");
   const [note, setNote] = useState("");
   const [permission, setPermission] = useState(false);
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [submissionKey, setSubmissionKey] = useState(newSubmissionKey);
+  const [uploading, setUploading] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   if (!listing) return <ScreenSkeleton />;
+
+  async function addPhotos(files: FileList | null) {
+    const list = Array.from(files ?? []).slice(0, MAX_PHOTOS - photos.length);
+    if (list.length === 0) return;
+    setFormError(null);
+    const added: Photo[] = [];
+    for (const [i, file] of list.entries()) {
+      setUploading(`Uploading ${i + 1} of ${list.length}…`);
+      const res = await uploadSubmissionPhoto(file, submissionKey, (pct) =>
+        setUploading(`Uploading ${i + 1} of ${list.length}… ${pct}%`),
+      );
+      if (!res.ok) {
+        setFormError(res.error);
+        break;
+      }
+      added.push(res.photo);
+    }
+    setPhotos((prev) => [...prev, ...added].slice(0, MAX_PHOTOS));
+    setUploading(null);
+  }
 
   async function submit() {
     if (!coupleNames.trim() || !weddingMonth || !venue.trim() || !city.trim()) {
@@ -41,6 +72,7 @@ export default function WeddingsPage() {
       return;
     }
     setFormError(null);
+    setBusy(true);
     const res = await submitWeddingSubmission({
       coupleNames: coupleNames.trim(),
       weddingMonth,
@@ -48,7 +80,10 @@ export default function WeddingsPage() {
       city: city.trim(),
       note: note.trim() || undefined,
       couplePermission: true,
+      photos,
+      submissionKey,
     });
+    setBusy(false);
     if (!res.ok) {
       setFormError(res.error);
       return;
@@ -60,6 +95,8 @@ export default function WeddingsPage() {
     setCity("");
     setNote("");
     setPermission(false);
+    setPhotos([]);
+    setSubmissionKey(newSubmissionKey());
   }
 
   return (
@@ -104,6 +141,50 @@ export default function WeddingsPage() {
               <textarea id="ws-note" className={inputClass + " resize-y"} rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
             </Field>
           </div>
+          <div className="md:col-span-2">
+            <p className="label text-mute tracking-[var(--tracking-dash-label)]">Photographs (optional)</p>
+            <p className="mt-1.5 text-[length:var(--text-dash-help)] text-mute">
+              Up to {MAX_PHOTOS} photographs from the wedding. JPEG, PNG or WebP.
+            </p>
+            {photos.length > 0 ? (
+              <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
+                {photos.map((photo) => (
+                  <li key={photo.id} className="relative aspect-square overflow-hidden bg-ivory">
+                    <PhotoImg photo={photo} mode="cover" sizes="(min-width: 48rem) 12vw, 30vw" />
+                    <button
+                      type="button"
+                      aria-label={`Remove ${photo.alt || "photo"}`}
+                      className="tap absolute top-0 right-0 flex items-center justify-center bg-white/90 text-ink"
+                      onClick={() => setPhotos((prev) => prev.filter((p) => p.id !== photo.id))}
+                    >
+                      <X className="size-4" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {photos.length < MAX_PHOTOS ? (
+              <label className="studio-btn mt-3 cursor-pointer">
+                {uploading ? "Uploading…" : "Add photographs"}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  className="sr-only"
+                  disabled={Boolean(uploading)}
+                  onChange={(e) => {
+                    void addPhotos(e.target.files);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+            ) : null}
+            {uploading ? (
+              <p className="mt-2 text-[length:var(--text-dash-help)] text-mute" role="status">
+                {uploading}
+              </p>
+            ) : null}
+          </div>
           <label className="tap flex items-start gap-3 md:col-span-2">
             <input
               type="checkbox"
@@ -121,8 +202,12 @@ export default function WeddingsPage() {
             </p>
           ) : null}
           <div className="flex gap-4 md:col-span-2">
-            <button type="submit" className="min-h-11 bg-ink px-5 text-button tracking-button text-ivory uppercase">
-              Submit
+            <button
+              type="submit"
+              disabled={busy || Boolean(uploading)}
+              className="min-h-11 bg-ink px-5 text-button tracking-button text-ivory uppercase"
+            >
+              {busy ? "Sending…" : "Submit"}
             </button>
             <button type="button" className="min-h-11 border-b border-gold text-button tracking-[0.2em] uppercase" onClick={() => setOpen(false)}>
               Cancel
@@ -153,6 +238,11 @@ export default function WeddingsPage() {
                 <p className="mt-2 text-[length:var(--text-dash-help)] text-mute">
                   {w.weddingMonth} · {w.venue}, {w.city}
                 </p>
+                {w.photos && w.photos.length > 0 ? (
+                  <p className="mt-2 text-[length:var(--text-dash-help)] text-mute">
+                    {w.photos.length} {w.photos.length === 1 ? "photograph" : "photographs"}
+                  </p>
+                ) : null}
                 {w.note ? <p className="mt-3 text-mute">{w.note}</p> : null}
                 {w.adminNote ? (
                   <div className="mt-3 border-l-2 border-gold bg-sand/50 px-3 py-2" role="note">

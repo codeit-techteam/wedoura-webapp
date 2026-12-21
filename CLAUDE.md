@@ -148,7 +148,10 @@ src/lib            api.ts (public reads, published-only), vendor-api.ts (vendor/
                    mock-store.ts (localStorage mock db), demo-credentials.ts (deletable), format.ts
                    (formatPrice), url.ts (server-safe param/href helpers), url-state.ts (client hook),
                    media.ts (useIsDesktop, useMounted), motion.ts, cn.ts, saved.ts (shortlist store),
-                   focus-trap.ts, site-config.ts (name/email/socials/absoluteUrl), schema.ts (JSON-LD)
+                   focus-trap.ts, site-config.ts (name/email/socials/absoluteUrl), schema.ts (JSON-LD),
+                   sanity.ts + sanity-content.ts (Journal from Sanity when SANITY_PROJECT_ID is set; only api.ts
+                   imports them; real wedding stories come from the API, written in wedoura-admin)
+studio/            Sanity studio for the Journal (own package.json; schema article); not part of the site build
 src/styles         tokens.css, fonts.ts
 public/photos      placeholder photographs + alt.json (replace, then npm run photos)
 docs/screenshots   chrome captures from scripts/screenshots.mjs

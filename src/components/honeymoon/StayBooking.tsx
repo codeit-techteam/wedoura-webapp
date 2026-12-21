@@ -6,7 +6,7 @@ import { Photo } from "@/components/media/Photo";
 import type { Experience, HotelRoom, Photo as PhotoType } from "@/data/types";
 import { getCoupleEmail } from "@/lib/couple-auth";
 import { formatINR } from "@/lib/format";
-import { createInquiry } from "@/lib/vendor-api";
+import { submitEnquiry } from "@/lib/forms-client";
 
 type Props = {
   slug: string;
@@ -100,14 +100,13 @@ export function StayBooking({ slug, name, cityName, cover, rooms, roomPhotos, mo
     ].filter(Boolean);
 
     setBusy(true);
-    const result = await createInquiry({
+    const result = await submitEnquiry({
       vendorSlug: slug,
       name: nm,
       whatsapp: digits,
       email: email.trim() || undefined,
       city: cityName,
       weddingMonth: checkIn.slice(0, 7),
-      guests: adults,
       message: lines.join("\n"),
       source: "package_book",
       coupleEmail: getCoupleEmail() ?? undefined,

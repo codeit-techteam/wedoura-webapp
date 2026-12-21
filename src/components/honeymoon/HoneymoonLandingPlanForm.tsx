@@ -1,17 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import { createPlanningRequest } from "@/lib/journey-api";
+import { submitPlanningRequest } from "@/lib/forms-client";
 import { clearPlan, usePlan } from "@/lib/honeymoon-plan";
 
-const BUDGETS = ["Under ₹1 lakh", "₹1 to 2 lakh", "₹2 to 4 lakh", "₹4 lakh and above"];
+/** Values match the API's honeymoon budget bands (HONEYMOON_BUDGETS). */
+const BUDGETS = [
+  { value: "under-1", label: "Under ₹1 lakh" },
+  { value: "1-2", label: "₹1 to 2 lakh" },
+  { value: "2-4", label: "₹2 to 4 lakh" },
+  { value: "4-plus", label: "₹4 lakh and above" },
+];
 
 type Props = { moods: string[] };
 
 /**
- * The landing "Tell us your dream" form. Saves a PlanningRequest (names,
- * WhatsApp, travel month, mood, budget) and folds any moments from the plan
- * tray into the note.
+ * The landing "Tell us your dream" form. Sends a planning request with source
+ * "honeymoon" (names, WhatsApp, travel month, mood, budget) and the moments
+ * from the plan tray.
  */
 export function HoneymoonLandingPlanForm({ moods }: Props) {
   const plan = usePlan();
@@ -21,28 +27,36 @@ export function HoneymoonLandingPlanForm({ moods }: Props) {
   const [mood, setMood] = useState("");
   const [budget, setBudget] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState("");
 
-  function submit() {
+  async function submit() {
     const nm = name.trim();
-    const digits = whatsapp.replace(/[^\d+]/g, "");
-    if (!nm) {
+    const digits = whatsapp.replace(/\D/g, "").slice(-10);
+    if (nm.length < 2) {
       setError("Please add your names.");
       return;
     }
-    if (digits.length < 8) {
-      setError("Please add a WhatsApp or phone number so we can reach you.");
+    if (!/^[6-9]\d{9}$/.test(digits)) {
+      setError("Please enter a 10-digit Indian WhatsApp number.");
       return;
     }
     setError("");
-    createPlanningRequest({
+    setBusy(true);
+    const result = await submitPlanningRequest({
+      source: "honeymoon",
       name: nm,
       whatsapp: digits,
-      weddingMonth: month || undefined,
+      travelMonth: month || undefined,
       mood: mood || undefined,
       budget: budget || undefined,
-      note: plan.length > 0 ? `Moments in their plan: ${plan.map((i) => i.name).join(", ")}` : undefined,
+      moments: plan.map((i) => i.name),
     });
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
     clearPlan();
     setSentTo(nm);
   }
@@ -60,7 +74,7 @@ export function HoneymoonLandingPlanForm({ moods }: Props) {
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        submit();
+        void submit();
       }}
     >
       <div className="fld">
@@ -96,15 +110,17 @@ export function HoneymoonLandingPlanForm({ moods }: Props) {
           <select value={budget} onChange={(e) => setBudget(e.target.value)}>
             <option value="">Choose a range</option>
             {BUDGETS.map((b) => (
-              <option key={b}>{b}</option>
+              <option key={b.value} value={b.value}>
+                {b.label}
+              </option>
             ))}
           </select>
         </label>
       </div>
       {plan.length > 0 && <p className="picked">Your plan: {plan.map((i) => i.name).join(", ")}</p>}
       {error && <p className="berr">{error}</p>}
-      <button className="btn" type="submit">
-        Get honeymoon ideas
+      <button className="btn" type="submit" disabled={busy}>
+        {busy ? "Sending…" : "Get honeymoon ideas"}
       </button>
       <p className="note" role="status">
         Free, with no obligation. Replies within 24 hours.

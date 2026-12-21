@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
+import { submitPlanningRequest } from "@/lib/forms-client";
 import { login } from "@/lib/vendor-api";
 
 const field =
@@ -83,20 +84,40 @@ export function LoginForm() {
   );
 }
 
-/** The contact form. Validates, shows a success state, sends nothing. */
+/** The contact form. Sent to the Wedoura team as a planning request with source "contact". */
 export function ContactForm() {
   const [values, setValues] = useState({ name: "", email: "", message: "" });
-  const [errors, setErrors] = useState<{ name?: string; email?: string; message?: string }>({});
+  const [errors, setErrors] = useState<{ name?: string; email?: string; message?: string; form?: string }>({});
+  const [pending, setPending] = useState(false);
   const [done, setDone] = useState(false);
 
-  function onSubmit(e: FormEvent) {
+  async function onSubmit(e: FormEvent) {
     e.preventDefault();
     const next: typeof errors = {};
-    if (!values.name.trim()) next.name = "Please tell us your name.";
+    if (values.name.trim().length < 2) next.name = "Please tell us your name.";
     if (!/^\S+@\S+\.\S+$/.test(values.email.trim())) next.email = "An email address, please.";
     if (values.message.trim().length < 10) next.message = "A line or two helps us reply well.";
+    else if (values.message.trim().length > 2000) next.message = "Please keep it under 2,000 characters.";
     setErrors(next);
-    if (Object.keys(next).length === 0) setDone(true);
+    if (Object.keys(next).length > 0) return;
+    setPending(true);
+    const result = await submitPlanningRequest({
+      source: "contact",
+      name: values.name.trim(),
+      email: values.email.trim(),
+      note: values.message.trim(),
+    });
+    setPending(false);
+    if (!result.ok) {
+      setErrors({
+        name: result.fields?.name,
+        email: result.fields?.email,
+        message: result.fields?.note,
+        form: result.fields ? undefined : result.error,
+      });
+      return;
+    }
+    setDone(true);
   }
 
   if (done) {
@@ -145,8 +166,15 @@ export function ContactForm() {
           </p>
         )}
       </div>
+      {errors.form && (
+        <p className="text-small text-ink" role="alert">
+          {errors.form}
+        </p>
+      )}
       <div>
-        <Button type="submit">Send message</Button>
+        <Button type="submit" disabled={pending}>
+          {pending ? "Sending…" : "Send message"}
+        </Button>
       </div>
     </form>
   );

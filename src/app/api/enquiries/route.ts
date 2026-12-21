@@ -3,6 +3,7 @@ import { isRemoteApi } from "@/lib/api-config";
 import { backendPost, visitorIpFromRequest } from "@/lib/backend";
 import type { InquirySource } from "@/data/types";
 import { createInquiry } from "@/lib/vendor-api";
+import { readVendorSessionCookie } from "@/lib/vendor-session";
 
 /** POST /api/enquiries — BFF for Nest POST /v1/enquiries (or local mock). */
 export async function POST(request: Request) {
@@ -17,8 +18,10 @@ export async function POST(request: Request) {
   }
 
   if (isRemoteApi()) {
+    // A signed-in couple's session links the enquiry to their account (COUP-10).
     const { status, body: result } = await backendPost("enquiries", body, {
       forwardedFor: visitorIpFromRequest(request),
+      session: await readVendorSessionCookie(),
     });
     return NextResponse.json(result, { status });
   }

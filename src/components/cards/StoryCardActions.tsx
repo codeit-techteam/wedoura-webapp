@@ -91,7 +91,9 @@ export function StoryCardActions({ slug, title, likeCount: baseCount, className 
         )}
       >
         <Icon name="heart" size={18} className={liked ? "fill-current" : ""} />
-        <span className="font-sans text-[11px] font-medium tracking-wide tabular-nums">{formatCount(count)}</span>
+        {count > 0 ? (
+          <span className="font-sans text-[11px] font-medium tracking-wide tabular-nums">{formatCount(count)}</span>
+        ) : null}
       </button>
 
       <div className="relative">

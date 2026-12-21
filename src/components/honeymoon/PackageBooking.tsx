@@ -6,7 +6,7 @@ import { Photo } from "@/components/media/Photo";
 import type { Experience, HoneymoonPackage } from "@/data/types";
 import { getCoupleEmail } from "@/lib/couple-auth";
 import { formatINR } from "@/lib/format";
-import { createInquiry } from "@/lib/vendor-api";
+import { submitEnquiry, submitPlanningRequest } from "@/lib/forms-client";
 
 type Props = {
   pkg: HoneymoonPackage;
@@ -82,6 +82,7 @@ export function PackageBooking({ pkg, moments, children }: Props) {
     const lines = [
       `Request to book: ${pkg.name} (${pkg.nights} nights, ${pkg.destination})`,
       `Arrival: ${niceDate(arrival)} · Fly home: ${niceDate(addDays(arrival, pkg.nights))}`,
+      "Guests: 2",
       chosen
         ? `Collection: ${chosen.name}${chosen.pricePerCoupleINR ? ` (from ${formatINR(chosen.pricePerCoupleINR)} per couple)` : ""}`
         : "",
@@ -91,19 +92,29 @@ export function PackageBooking({ pkg, moments, children }: Props) {
     ].filter(Boolean);
 
     setBusy(true);
-    const result = await createInquiry({
-      vendorSlug: pkg.vendorSlug ?? "wedoura-journeys",
-      name: nm,
-      whatsapp: digits,
-      email: email.trim() || undefined,
-      city: pkg.destination,
-      weddingMonth: arrival.slice(0, 7),
-      guests: 2,
-      collection: chosen?.name,
-      message: lines.join("\n"),
-      source: "package_book",
-      coupleEmail: getCoupleEmail() ?? undefined,
-    });
+    // With no published agency the request goes to the Wedoura team (D-43).
+    const result = pkg.vendorSlug
+      ? await submitEnquiry({
+          vendorSlug: pkg.vendorSlug,
+          name: nm,
+          whatsapp: digits,
+          email: email.trim() || undefined,
+          city: pkg.destination,
+          weddingMonth: arrival.slice(0, 7),
+          collection: chosen?.name,
+          message: lines.join("\n"),
+          source: "package_book",
+          coupleEmail: getCoupleEmail() ?? undefined,
+        })
+      : await submitPlanningRequest({
+          source: "honeymoon_package",
+          name: nm,
+          whatsapp: digits,
+          email: email.trim() || undefined,
+          travelMonth: arrival.slice(0, 7),
+          moments: pickedMoments.map((m) => m.name),
+          note: lines.join("\n"),
+        });
     setBusy(false);
     if (!result.ok) {
       setDetailError(result.error);

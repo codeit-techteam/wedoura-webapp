@@ -53,6 +53,7 @@ export default async function BlogPostPage({ params }: PageProps<"/blogs/[slug]"
 
   const meta = (
     <>
+      {post.author ? `${post.author} · ` : null}
       {longDate.format(new Date(post.date))} · {post.readMinutes} min read
     </>
   );

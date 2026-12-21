@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { cn } from "@/lib/cn";
 
 export type LoginCardProps = {
@@ -22,9 +23,17 @@ export type LoginCardProps = {
     | { ok: true; skipSuccess?: boolean; redirectTo?: string }
     | { ok: false; error: string; hint?: React.ReactNode }
   >;
-  onGoogle: () => Promise<{ ok: true; skipSuccess?: boolean } | { ok: false; error: string }>;
+  /** `credential` is set when the real Google button (googleClientId) was used. */
+  onGoogle: (
+    credential: string | undefined,
+    keepSignedIn: boolean,
+  ) => Promise<
+    { ok: true; skipSuccess?: boolean } | { ok: false; error: string; hint?: React.ReactNode }
+  >;
   onForgot?: (email: string) => Promise<{ ok: true } | { ok: false; error: string }>;
   showGoogle?: boolean;
+  /** Renders Google's own button instead of the demo one. */
+  googleClientId?: string | null;
 };
 
 type Mode = "login" | "forgot" | "forgot-sent" | "success";
@@ -46,6 +55,7 @@ export function LoginCard({
   onGoogle,
   onForgot,
   showGoogle = true,
+  googleClientId,
 }: LoginCardProps) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("login");
@@ -111,13 +121,15 @@ export function LoginCard({
     setMode("forgot-sent");
   }
 
-  async function onGoogleClick() {
+  async function onGoogleClick(credential?: string) {
     setError(null);
+    setHint(null);
     setPending(true);
-    const result = await onGoogle();
+    const result = await onGoogle(credential, keep);
     setPending(false);
     if (!result.ok) {
       setError(result.error);
+      setHint(result.hint ?? null);
       return;
     }
     if (result.skipSuccess) return;
@@ -248,9 +260,17 @@ export function LoginCard({
           <div className="auth-or">
             <span>or</span>
           </div>
-          <button type="button" className="auth-btn ghost wide" disabled={pending} onClick={onGoogleClick} style={{ marginTop: 0 }}>
-            Continue with Google
-          </button>
+          {googleClientId ? (
+            <GoogleSignInButton
+              clientId={googleClientId}
+              disabled={pending}
+              onCredential={(credential) => void onGoogleClick(credential)}
+            />
+          ) : (
+            <button type="button" className="auth-btn ghost wide" disabled={pending} onClick={() => void onGoogleClick()} style={{ marginTop: 0 }}>
+              Continue with Google
+            </button>
+          )}
         </>
       ) : null}
 
@@ -264,7 +284,8 @@ export function LoginCard({
 export function CoupleOnboarding({
   onDone,
 }: {
-  onDone: (values: { names: string; weddingMonth: string; city: string }) => Promise<void>;
+  /** Resolves with an error message when saving failed. */
+  onDone: (values: { names: string; weddingMonth: string; city: string }) => Promise<string | void>;
 }) {
   const [names, setNames] = useState("");
   const [weddingMonth, setWeddingMonth] = useState("");
@@ -319,8 +340,9 @@ export function CoupleOnboarding({
     }
     setPending(true);
     setError(null);
-    await onDone({ names: names.trim(), weddingMonth, city });
+    const failed = await onDone({ names: names.trim(), weddingMonth, city });
     setPending(false);
+    if (failed) setError(failed);
   }
 
   return (

@@ -15,7 +15,7 @@ import { Section } from "@/components/ui/Section";
 import { Text } from "@/components/ui/Text";
 import { JoinBand } from "@/components/ui/JoinBand";
 import { SectionHeader } from "@/components/ui/SectionHeader";
-import { listFilms, listGalleryPhotos } from "@/lib/api";
+import { listFilms, listStyleguidePhotos } from "@/lib/api";
 import { FoundationsDemo } from "./FoundationsDemo";
 import { ViewerDemo } from "./ViewerDemo";
 
@@ -69,8 +69,7 @@ function Specimen({ label, children }: { label: string; children: React.ReactNod
 }
 
 export default async function StyleguidePage() {
-  const [gallery, films] = await Promise.all([listGalleryPhotos(1, 200), listFilms()]);
-  const photos = gallery.items.map((i) => i.photo);
+  const [photos, films] = await Promise.all([listStyleguidePhotos(), listFilms()]);
   const landscape = photos.filter((p) => p.width > p.height);
   const portrait = photos.filter((p) => p.height > p.width);
   const cover = landscape[0];

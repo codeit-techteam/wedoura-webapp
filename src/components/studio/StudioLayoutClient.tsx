@@ -76,7 +76,10 @@ function RemoteStudioGate({ children }: { children: ReactNode }) {
         return;
       }
       if (result.value.status === "approved" && result.value.document?.status !== "rejected") {
-        await hydrateRemoteVendorStudio(meToAccount(result.value) as VendorAccount);
+        await hydrateRemoteVendorStudio(
+          meToAccount(result.value) as VendorAccount,
+          result.value.document ?? null,
+        );
       }
       if (!cancelled) {
         setMe(result.value);

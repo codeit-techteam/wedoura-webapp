@@ -8,6 +8,7 @@ import type {
   CategorySlug,
   City,
   Paged,
+  RealWedding,
   VendorDetail,
   VendorSummary,
 } from "@/data/types";
@@ -287,6 +288,44 @@ export async function remoteListCategoryCityPairs(): Promise<RemoteCategoryCityP
     cityName: p.cityName,
     count: p.count,
   }));
+}
+
+/* Real wedding stories, written in wedoura-admin (GET /v1/real-weddings). */
+
+export async function remoteListWeddings(params: {
+  city?: string;
+  style?: string;
+  slugs?: string[];
+  page?: number;
+  limit?: number;
+}): Promise<Paged<RealWedding>> {
+  const page = Math.max(1, params.page ?? 1);
+  return backendGetSoft<Paged<RealWedding>>(
+    "real-weddings",
+    { items: [], total: 0, page, pageCount: 0 },
+    {
+      city: params.city,
+      style: params.style,
+      slugs: params.slugs?.join(","),
+      page,
+      limit: params.limit ?? 50,
+    },
+  );
+}
+
+export async function remoteGetWedding(slug: string): Promise<RealWedding | undefined> {
+  try {
+    return await backendGet<RealWedding>(`real-weddings/${encodeURIComponent(slug)}`);
+  } catch (err) {
+    if (err instanceof BackendHttpError && (err.status === 404 || err.code === "story_not_found")) {
+      return undefined;
+    }
+    throw err;
+  }
+}
+
+export async function remoteListWeddingStyles(): Promise<string[]> {
+  return backendGetSoft<string[]>("real-weddings/styles", []);
 }
 
 export async function remoteListSitemapVendors(): Promise<
