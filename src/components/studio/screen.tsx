@@ -62,18 +62,21 @@ export function TagListInput({
   values,
   onChange,
   placeholder,
+  splitOnComma = false,
 }: {
   id: string;
   values: string[];
   onChange: (values: string[]) => void;
   placeholder?: string;
+  /** "Mumbai, Pune" adds two chips. */
+  splitOnComma?: boolean;
 }) {
   const [draft, setDraft] = useState("");
   const add = () => {
-    const value = draft.trim();
-    if (!value || values.includes(value)) return;
-    onChange([...values, value]);
+    const parts = (splitOnComma ? draft.split(",") : [draft]).map((v) => v.trim()).filter(Boolean);
+    const added = parts.filter((v, i) => !values.includes(v) && parts.indexOf(v) === i);
     setDraft("");
+    if (added.length > 0) onChange([...values, ...added]);
   };
   return (
     <div>

@@ -78,9 +78,11 @@ export async function VendorBrowse({
   });
 
   const catCountBySlug = new Map(result.counts.categories.map((c) => [c.slug, c.count]));
-  const categories: CategoryWithCount[] = allCategories
-    .map((c) => ({ ...c, count: catCountBySlug.get(c.slug) ?? 0 }))
-    .filter((c) => c.count > 0 || c.slug === activeCategorySlug);
+  const allWithCounts: CategoryWithCount[] = allCategories.map((c) => ({
+    ...c,
+    count: catCountBySlug.get(c.slug) ?? 0,
+  }));
+  const categories = allWithCounts.filter((c) => c.count > 0 || c.slug === activeCategorySlug);
 
   const view = params.view === "grid" ? "grid" : "list";
 
@@ -196,7 +198,7 @@ export async function VendorBrowse({
             group: g.group,
             categories: g.categories.map((c) => ({ slug: c.slug, name: c.name, icon: c.icon })),
           }))}
-          categories={categories}
+          categories={allWithCounts}
           city={activeCitySlug}
           category={activeCategorySlug}
           q={params.q}

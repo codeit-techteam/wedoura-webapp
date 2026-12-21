@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { degToRad, looksEquirect, MIN_PANORAMA_WIDTH, xmpSaysEquirect } from "@/lib/panorama";
+import { canBe360, degToRad, looksEquirect, xmpSaysEquirect } from "@/lib/panorama";
 
 describe("looksEquirect", () => {
   it("accepts exact 2:1", () => {
@@ -43,11 +43,22 @@ describe("xmpSaysEquirect", () => {
   });
 });
 
-describe("constants and conversion", () => {
-  it("keeps the 4000px floor", () => {
-    expect(MIN_PANORAMA_WIDTH).toBe(4000);
+describe("canBe360", () => {
+  it("allows roughly 2:1 at any width", () => {
+    expect(canBe360(1200, 600)).toBe(true);
+    expect(canBe360(1800, 1000)).toBe(true); // 1.8:1
+    expect(canBe360(2200, 1000)).toBe(true); // 2.2:1
   });
 
+  it("refuses ordinary photo shapes", () => {
+    expect(canBe360(525, 350)).toBe(false); // 3:2
+    expect(canBe360(1600, 900)).toBe(false); // 16:9
+    expect(canBe360(1600, 2400)).toBe(false);
+    expect(canBe360(0, 0)).toBe(false);
+  });
+});
+
+describe("conversion", () => {
   it("converts degrees to radians", () => {
     expect(degToRad(180)).toBeCloseTo(Math.PI);
     expect(degToRad(0)).toBe(0);

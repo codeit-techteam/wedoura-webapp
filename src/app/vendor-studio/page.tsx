@@ -208,9 +208,9 @@ export default function OverviewPage() {
             ))}
           </ul>
         )}
-        {complete && (listing.status === "draft" || listing.status === "changes_requested") ? (
+        {listing.status !== "published" ? (
           <Link href="/vendor-studio/profile/business" className="studio-btn mt-6">
-            Submit for review
+            Publish profile
           </Link>
         ) : null}
         {!complete && unfinished.length === 0 ? (

@@ -216,13 +216,20 @@ export default function MediaPage() {
       poster = youtubePosterPhoto(parsed.id, filmDraft.title);
     }
     setFilmDraft({ ...filmDraft, youtubeUrl: url, poster });
+    if (parsed) setFilmMsg(null);
   }
 
   function saveFilmDrawer() {
     if (!filmDraft || filmIndex === null) return;
     if (filmIndex === -1 && form!.films.length >= 10) return setFilmMsg("You can add at most 10 films.");
     if (!filmDraft.title.trim()) return setFilmMsg("Give the film a title.");
-    if (!isValidVideoLink(filmDraft.youtubeUrl)) return setFilmMsg("A valid YouTube or Vimeo link (https://…).");
+    if (!isValidVideoLink(filmDraft.youtubeUrl)) {
+      return setFilmMsg(
+        filmDraft.youtubeUrl.trim()
+          ? "That link isn't a YouTube or Vimeo video. Open the video, press Share, copy the link and paste it here."
+          : "Paste the film's YouTube or Vimeo link. Upload the film to YouTube or Vimeo first (unlisted is fine).",
+      );
+    }
     if (!filmDraft.poster) return setFilmMsg("Choose a poster from your photos or use a YouTube link.");
     setFilmMsg(null);
     const url = filmDraft.youtubeUrl.trim();
@@ -287,8 +294,7 @@ export default function MediaPage() {
           onSetAvatar={setAvatar}
           aboutPhoto={form.aboutPhoto}
           onSetAboutPhoto={setAboutPhoto}
-          pendingIds={listing.pendingMediaIds}
-          hint="At least 12 photographs"
+          hint="At least 12 photographs. 360° panoramas (2:1) are spotted automatically, or mark one with the 360° button."
         />
       </SectionCard>
 
@@ -548,13 +554,19 @@ export default function MediaPage() {
                 onChange={(e) => setFilmDraft({ ...filmDraft, title: e.target.value })}
               />
             </Field>
-            <Field id="film-yt" label="YouTube or Vimeo link">
+            <Field
+              id="film-yt"
+              label="YouTube or Vimeo link"
+              hint="Films are not uploaded here. Put the film on YouTube or Vimeo (unlisted is fine), then paste its link."
+            >
               <input
                 id="film-yt"
+                type="url"
+                inputMode="url"
                 className={inputClass}
                 value={filmDraft.youtubeUrl}
                 onChange={(e) => onFilmUrlChange(e.target.value)}
-                placeholder="https://"
+                placeholder="e.g. https://youtu.be/… or https://vimeo.com/…"
               />
             </Field>
             <div>

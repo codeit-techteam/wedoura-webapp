@@ -220,10 +220,10 @@ export async function patchRemoteListing(
   return { ok: true, value: merged };
 }
 
-export async function submitRemoteListing(): Promise<
+export async function publishRemoteListing(): Promise<
   { ok: true; value: VendorListing } | { ok: false; error: string }
 > {
-  const res = await apiJson<VendorListing & { version?: number }>("/api/me/listing/submit", {
+  const res = await apiJson<VendorListing & { version?: number }>("/api/me/listing/publish", {
     method: "POST",
     body: JSON.stringify({}),
   });

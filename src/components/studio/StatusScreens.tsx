@@ -40,7 +40,7 @@ export function AccountStatusScreen({
           <Card label="Application received" title="Your application is under review." role="status">
             <p className="mt-4 text-mute">
               We look at every application by hand, usually within a few days. Once you are approved, this
-              page becomes your studio: you build your profile here and submit it for review.
+              page becomes your studio: you build your profile here and publish it yourself.
             </p>
           </Card>
         )}

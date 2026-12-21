@@ -51,7 +51,6 @@ export function VendorsFindBar({
         params={params}
         categories={categories}
         activeCategory={category}
-        onOpenCategories={() => setPanel("what")}
       />
     </>
   );

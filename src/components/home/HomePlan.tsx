@@ -11,9 +11,9 @@ export function HomePlan({ cities }: Props) {
     <section
       id="plan"
       aria-label="Get a personalised shortlist"
-      className="mt-[clamp(8.75rem,14vw,14.375rem)] grid bg-white lg:mx-[clamp(1.25rem,5vw,5.5rem)] lg:grid-cols-[1.15fr_1fr] lg:gap-[clamp(1rem,1.8vw,1.75rem)]"
+      className="mt-[clamp(8.75rem,14vw,14.375rem)] grid bg-white lg:grid-cols-[1.15fr_1fr]"
     >
-      <div className="relative min-h-[22rem] overflow-hidden bg-sand lg:min-h-[51.25rem]">
+      <div className="relative min-h-[22rem] overflow-hidden bg-sand lg:min-h-[56.25rem]">
         <Image
           src="/ref/home/image-22.webp"
           alt="A bride’s hand with henna, bangles and jasmine"

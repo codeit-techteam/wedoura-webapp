@@ -86,7 +86,7 @@ export const PROFILE_NAV: ProfileNavItem[] = [
     id: "interview",
     href: "/vendor-studio/profile/interview",
     label: "Interview",
-    help: "Voices section. Edits go live after approval when you are published.",
+    help: "Voices section. Edits go live straight away when you are published.",
     publicAnchor: "voices",
     show: () => true,
     visibleOnProfile: (l) => Boolean(l.interview || l.pendingInterview),

@@ -232,7 +232,7 @@ export function VendorsSearch({
   return (
     <div className="vsearch" ref={rootRef}>
       <div className="srch">
-        <div className="dd" id="ddCat">
+        <div className="dd dd-cat" id="ddCat">
           <button
             className="trig"
             type="button"

@@ -100,15 +100,10 @@ export default function ProfileInterviewPage() {
   return (
     <SectionCard
       title="Interview"
-      help="Written with Wedoura. While published, edits stay in review until approved."
+      help="Written with Wedoura. Edits appear on your profile straight away."
       shownOnProfile={Boolean(listing.interview || listing.pendingInterview)}
       seeOnProfileHref={publicProfileHref(listing, "voices")}
     >
-      {listing.pendingInterview ? (
-        <p className="mb-4 inline-flex border border-gold px-3 py-1.5 font-sans text-label font-medium tracking-label text-gold-deep uppercase">
-          In review
-        </p>
-      ) : null}
 
       <div className="grid gap-6 md:grid-cols-2">
         <Field id="pf-iv-title" label="Title">

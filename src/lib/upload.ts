@@ -2,16 +2,14 @@
 
 /**
  * Simulated photo uploads for the portal. Files never leave the browser:
- * each image is decoded, checked against a minimum size, downscaled and
+ * each image is decoded (any size is accepted), downscaled and
  * stored as a data URL (so 12+ photos fit the localStorage budget), with a
  * 12px blur placeholder matching scripts/photos.mjs. The backend swaps this
  * for a real upload endpoint without the screens changing.
  */
 import type { Photo } from "@/data/types";
-import { looksEquirect, MIN_PANORAMA_WIDTH, xmpSaysEquirect } from "@/lib/panorama";
+import { canBe360, looksEquirect, xmpSaysEquirect } from "@/lib/panorama";
 
-/** Smallest acceptable long edge, in pixels. */
-export const MIN_LONG_EDGE = 800;
 /** Stored images are capped at this long edge. */
 const MAX_LONG_EDGE = 1200;
 /** Equirectangular 360° panoramas keep far more pixels than a photograph. */
@@ -104,12 +102,6 @@ export async function processPhotoFile(file: File, options: { maxLongEdge?: numb
   try {
     const w = img.naturalWidth;
     const h = img.naturalHeight;
-    if (Math.max(w, h) < MIN_LONG_EDGE) {
-      return {
-        ok: false,
-        error: `"${file.name}" is ${w}×${h}px. Photographs need at least ${MIN_LONG_EDGE}px on the long edge.`,
-      };
-    }
     let is360 = looksEquirect(w, h);
     if (!is360) {
       try {
@@ -118,17 +110,12 @@ export async function processPhotoFile(file: File, options: { maxLongEdge?: numb
         // Unreadable metadata never blocks an upload.
       }
     }
-    if (is360 && w < MIN_PANORAMA_WIDTH) {
-      return {
-        ok: false,
-        error: `"${file.name}" looks like a 360° photo but is only ${w}px wide. 360° photos need at least ${MIN_PANORAMA_WIDTH}px across to stay sharp when visitors look around.`,
-      };
-    }
-    const cap = is360 ? TOUR_MAX_LONG_EDGE : maxLongEdge;
+    // Roughly 2:1 photos keep panorama resolution so they stay sharp if marked 360° later.
+    const cap = is360 || canBe360(w, h) ? TOUR_MAX_LONG_EDGE : maxLongEdge;
     const scale = Math.min(1, cap / Math.max(w, h));
     const width = Math.round(w * scale);
     const height = Math.round(h * scale);
-    const src = draw(img, width, height, is360 ? PANORAMA_JPEG_QUALITY : JPEG_QUALITY);
+    const src = draw(img, width, height, cap === TOUR_MAX_LONG_EDGE ? PANORAMA_JPEG_QUALITY : JPEG_QUALITY);
     // Blur placeholder: 12px wide JPEG, same recipe as scripts/photos.mjs.
     const blurW = 12;
     const blurH = Math.max(1, Math.round((blurW * height) / width));

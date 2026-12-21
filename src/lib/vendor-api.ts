@@ -18,7 +18,6 @@ import {
 } from "@/lib/demo-credentials";
 import { createSampleDocumentBlob, putDocumentBlob } from "@/lib/document-store";
 import { idTypeNeedsBack } from "@/lib/identity-document";
-import { listingMediaIds } from "@/lib/listing-view";
 import { emptyListing, readDb, resetDb, useHydrated, useMockDb, writeDb, type MockDb } from "@/lib/mock-store";
 import type {
   CategorySlug,
@@ -43,7 +42,7 @@ import {
   isRemoteVendorStudioActive,
   patchRemoteListing,
   reloadRemoteVendorStudio,
-  submitRemoteListing,
+  publishRemoteListing,
   updateRemoteInquiry,
   uploadRemoteListingPhoto,
   useRemoteVendorStore,
@@ -408,10 +407,9 @@ export async function getMyListing(): Promise<VendorListing | null> {
   return myListing(readDb());
 }
 
-/** PATCH /me/listing. While the listing is published, newly added photos and
- *  films go into pendingMediaIds: text edits go live at once, new media stays
- *  hidden publicly until the admin approves it. Interview edits go to
- *  pendingInterview the same way. */
+/** PATCH /me/listing. Approved vendors edit freely: text, photos, films and the
+ *  interview all go live at once, and anything left pending from the old
+ *  review flow is released. */
 export async function updateMyListing(patch: Partial<VendorListing>): Promise<Result<VendorListing>> {
   if (isRemoteVendorStudioActive()) return patchRemoteListing(patch);
   const db = readDb();
@@ -432,40 +430,37 @@ export async function updateMyListing(patch: Partial<VendorListing>): Promise<Re
     ...safe
   } = patch;
   void _s; void _f; void _o; void _v; void _i; void _a; void _r; void _p; void _pi;
-  const next: VendorListing = { ...listing, ...safe };
-  if (interviewPatch !== undefined) {
-    if (listing.status === "published") {
-      next.interview = listing.interview;
-      next.pendingInterview = interviewPatch || undefined;
-    } else {
-      next.interview = interviewPatch || undefined;
-      next.pendingInterview = undefined;
-    }
-  }
-  if (listing.status === "published") {
-    const before = listingMediaIds(listing);
-    const after = listingMediaIds(next);
-    const pending = new Set(listing.pendingMediaIds ?? []);
-    for (const id of after) if (!before.has(id)) pending.add(id);
-    // Media that was removed again needs no approval.
-    for (const id of [...pending]) if (!after.has(id)) pending.delete(id);
-    next.pendingMediaIds = [...pending];
-  }
+  const next: VendorListing = {
+    ...listing,
+    ...safe,
+    interview:
+      interviewPatch !== undefined ? interviewPatch || undefined : (listing.pendingInterview ?? listing.interview),
+    pendingInterview: undefined,
+    pendingMediaIds: [],
+  };
   const saved = writeDb({ ...db, listings: db.listings.map((l) => (l.id === listing.id ? next : l)) });
   if (!saved) return { ok: false, error: "Could not save in this browser (storage is full or blocked)." };
   return { ok: true, value: next };
 }
 
-/** POST /me/listing/submit — draft or changes_requested becomes in_review. */
-export async function submitListingForReview(): Promise<Result<VendorListing>> {
-  if (isRemoteVendorStudioActive()) return submitRemoteListing();
+/** POST /me/listing/publish — an approved vendor puts the listing live without
+ *  review (the server also requires a complete checklist). */
+export async function publishMyListing(): Promise<Result<VendorListing>> {
+  if (isRemoteVendorStudioActive()) return publishRemoteListing();
   const db = readDb();
   const listing = myListing(db);
   if (!listing) return { ok: false, error: "No listing on this account yet." };
-  if (listing.status !== "draft" && listing.status !== "changes_requested") {
-    return { ok: false, error: `A listing in ${listing.status} cannot be submitted.` };
-  }
-  const next: VendorListing = { ...listing, status: "in_review", reviewNote: undefined };
+  if (listing.status === "published") return { ok: true, value: listing };
+  const next: VendorListing = {
+    ...listing,
+    status: "published",
+    verified: true,
+    publishedAt: listing.publishedAt ?? new Date().toISOString().slice(0, 10),
+    reviewNote: undefined,
+    pendingMediaIds: [],
+    interview: listing.pendingInterview ?? listing.interview,
+    pendingInterview: undefined,
+  };
   writeDb({ ...db, listings: db.listings.map((l) => (l.id === listing.id ? next : l)) });
   return { ok: true, value: next };
 }
@@ -661,28 +656,37 @@ export async function demoListListings(): Promise<VendorListing[]> {
   return readDb().listings;
 }
 
-/** POST /admin/accounts/{id}/approve — approval creates the empty draft
- *  listing linked to the account. */
+/** POST /admin/accounts/{id}/approve — approval creates the listing already
+ *  published (complete or not), or publishes an existing draft. */
 export async function demoApprove(accountId: string): Promise<void> {
   const db = readDb();
   const account = db.accounts.find((a) => a.id === accountId);
   if (!account) return;
-  let listings = db.listings;
+  const today = new Date().toISOString().slice(0, 10);
+  let listings = db.listings.map((l) =>
+    l.id === account.listingId && l.status === "draft"
+      ? { ...l, status: "published" as const, verified: true, publishedAt: l.publishedAt ?? today }
+      : l,
+  );
   let listingId = account.listingId;
   if (!listingId) {
     const application = db.applications.find((a) => a.accountId === accountId);
     listingId = id();
     listings = [
       ...listings,
-      emptyListing({
-        id: listingId,
-        accountId,
-        status: "draft",
-        name: application?.businessName ?? account.contactName,
-        slug: slugify(application?.businessName ?? account.contactName, new Set(listings.map((l) => l.slug))),
-        category: application?.category ?? "photography-films",
-        baseCity: application?.baseCity ?? "mumbai",
-      }),
+      {
+        ...emptyListing({
+          id: listingId,
+          accountId,
+          status: "published",
+          name: application?.businessName ?? account.contactName,
+          slug: slugify(application?.businessName ?? account.contactName, new Set(listings.map((l) => l.slug))),
+          category: application?.category ?? "photography-films",
+          baseCity: application?.baseCity ?? "mumbai",
+        }),
+        verified: true,
+        publishedAt: today,
+      },
     ];
   }
   writeDb({
