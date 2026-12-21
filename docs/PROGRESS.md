@@ -37,6 +37,13 @@ Update this file at the end of every session. Build order follows `docs/referenc
 
 ## Session log
 
+### 2026-12-21 · Vendor cards never blank
+
+- `listing-view.ts` `cardPhotosFor` (and the API's `listing-mapper.ts`): a vendor with no highlights gets the cover
+  then portfolio photos (max 7, no 360°) as card photos. Fixes the blank home tile for vendors who set a cover but
+  starred nothing. Vendor cards have no hover video; hover cycles the card photos (unchanged).
+- `docs/api-contract.md` note added. Lint, typecheck, tests (92/92) and build pass.
+
 ### 2026-12-21 · Any photo size; manual 360° for roughly 2:1 photos
 
 - Client decision: no minimum photo size (the 800px floor is gone) and no 4000px floor for 360° photos.
