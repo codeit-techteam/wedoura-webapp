@@ -37,6 +37,30 @@ Update this file at the end of every session. Build order follows `docs/referenc
 
 ## Session log
 
+### 2026-12-21 · Vendor sign-up fixes, samples removed, Mumbai region
+
+- `VendorSignupForm`: a successful remote application now goes straight to `/vendor-studio` (the vendor is
+  already signed in, so it shows "Application received"). "Go to vendor login" link now shows on the Contact
+  step next to the "email already exists" error. "See a sample" now links to `/vendors` (the sample vendors
+  were removed from the live database).
+- The API now lets an old-app Firebase login apply with the same password (D-20); a wrong password comes back as
+  a `password` field error on the Contact step.
+- `vercel.json`: functions pinned to `bom1` (Mumbai, next to the API) instead of `iad1`.
+- Lint, typecheck, 91 tests and build pass.
+
+### 2026-12-19 · Phase 3 vendor studio full coverage audit, fixes & E2E (Flows A–I)
+
+- Audited every `/vendor-studio` page and editor against the live Nest API and fixed bugs uncovered during audit and real-browser E2E testing (`BUG-09`–`BUG-17`):
+  - Added `/api/catalogue` BFF route for Business studio category/city dropdowns (`BUG-10`) and fixed empty-array cache poisoning in `src/lib/api-remote.ts` (`BUG-11`).
+  - Surfaced `listing.reviewNote` on Overview and Business screens when `changes_requested`, and wired `useMyOverview()` (`GET /api/me/overview`) refreshed on enquiry status changes (`BUG-12`).
+  - Switched remote listing photo uploads in `src/lib/remote-vendor-store.ts` to `XMLHttpRequest` with live `xhr.upload.onprogress`, enforced 100-photo (`PhotoManager.tsx`) and 10-film (`media/page.tsx`) UI caps, and added `onUploaded` on `PhotoManager.tsx` to prevent batch-upload `PATCH` races (`BUG-13`).
+  - Added 409 version-conflict banner + `"Reload latest"` action (`reloadMyListing()`, `listingRef`, `StudioSaveBar`) (`BUG-14`).
+  - Added `edits_requested` status + `adminNote` display on `/vendor-studio/weddings` and in `src/data/types.ts` (`BUG-15`).
+  - Guarded `FilmPreview.tsx`, `Photo.tsx`, and `PhotoViewer.tsx` against missing `previewSrc` or empty `blurDataURL` on auto-generated YouTube posters (`BUG-16`).
+  - Added `export const dynamic = "force-dynamic"` to `/vendors/[slug]/[city]`, `/real-weddings/[slug]`, `/list-your-business`, `/moodboards`, and `/honeymoon/packages/[slug]` so `no-store` remote API calls never trigger `Page changed from static to dynamic at runtime` (`BUG-17`).
+- Full E2E suite in `../wedoura/server/e2e/` passed **9/9 flows (51/51 steps, 0 API errors, 0 browser console errors)** including Flow H (complete vendor studio journey + 360° viewer + moderation + enquiry + real wedding + 409 conflict) and Flow I (imported vendor studio copy).
+- `npm run lint`, `npm run typecheck`, `npm run test` (12 files / 91 tests), and `npm run build` all pass.
+
 ### 2026-12-18 · Custom Base City on `/list-your-business`
 
 - Added `"Other — write your city"` to the Base City dropdown in `src/components/profile/VendorSignupForm.tsx`, revealing a `Your city` text input (`#su-custom-city`) that updates the live preview card and submits the typed city.
