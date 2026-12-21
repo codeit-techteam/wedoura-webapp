@@ -17,7 +17,7 @@ export interface Photo {
   /** Photographer and source for sample images, e.g. "Alok Verma / Unsplash". */
   credit?: string;
   blurDataURL: string;
-  /** "equirectangular" marks a 360° photo (2:1, ≥4000px wide). Absent means "flat". */
+  /** "equirectangular" marks a 360° photo (about 2:1, any width). Absent means "flat". */
   projection?: "flat" | "equirectangular";
 }
 

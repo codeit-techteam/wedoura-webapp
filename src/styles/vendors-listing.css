@@ -44,7 +44,12 @@
 .ct small{display:block;font:400 13px var(--vd-ui);color:var(--vd-mute);margin-top:2px}
 .ct[aria-pressed=true] .im{outline-color:var(--vd-goldtx)}
 .ct[aria-pressed=true] b{color:var(--vd-goldtx)}
-.ct.more .im{display:grid;place-items:center;background:var(--vd-paper);border:1px solid var(--vd-line);font:400 44px var(--vd-serif);color:var(--vd-goldtx)}
+.ct .ph{position:absolute;inset:0;display:grid;place-items:center;background:var(--vd-paper);border:1px solid var(--vd-line);font:400 44px var(--vd-serif);color:var(--vd-goldtx)}
+.ctiles-wrap{position:relative;max-width:1600px;margin:0 auto}
+.ctnav{position:absolute;z-index:2;top:calc(clamp(44px,4.5vw,64px) + 78px);width:44px;height:44px;display:grid;place-items:center;background:var(--vd-paper);border:1px solid var(--vd-ink);color:var(--vd-ink);font:400 18px var(--vd-ui);cursor:pointer;transition:background .2s,color .2s}
+.ctnav:hover{background:var(--vd-ink);color:var(--vd-ivory)}
+.ctnav.prev{left:max(6px,calc(var(--vd-side) - 22px))}
+.ctnav.next{right:max(6px,calc(var(--vd-side) - 22px))}
 /* editorial interrupter */
 .intr{display:grid;grid-template-columns:1fr 1fr;background:var(--vd-ink);color:var(--vd-ivory)}
 .res.grid .intr{grid-column:1/-1}
@@ -237,6 +242,7 @@
 .vsearch .srch{grid-template-columns:1fr}
 .nm input{padding:18px 0;font-size:17px}
 .ctiles{padding:36px 20px 4px}
+.ctnav{display:none}
 .ct{flex-basis:108px}
 .ct b{font-size:17px}
 .ct small{font-size:12px}
@@ -338,6 +344,7 @@ footer.ixf{background:none;color:inherit;padding:0;font-size:inherit}
 .vendors-dir .panel{position:absolute;top:calc(100% + 10px);z-index:50;background:var(--vd-paper);border:1px solid var(--vd-line);box-shadow:0 30px 70px rgba(20,14,12,.18);text-align:left;animation:vd-pop .25s cubic-bezier(.2,.7,.2,1)}
 .vendors-dir .pl{left:-1px;width:min(560px,92vw)}
 .vendors-dir .pc{left:-1px;right:-1px}
+.vendors-dir .dd.dd-cat{position:static}
 .vendors-dir .ps{display:flex;align-items:center;gap:12px;padding:16px 22px;border-bottom:1px solid var(--vd-line)}
 .vendors-dir .ps svg{width:20px;height:20px;fill:none;stroke:var(--vd-goldtx);stroke-width:1.6;flex:none}
 .vendors-dir .ps input{flex:1;border:0;background:none;font:400 17px var(--vd-ui);color:var(--vd-ink);padding:8px 0;outline-offset:4px;min-width:0}

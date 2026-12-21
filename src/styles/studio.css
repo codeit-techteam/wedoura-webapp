@@ -3,9 +3,10 @@
 .studio-app {
   --studio-body: var(--text-dash-body);
   --studio-label-track: var(--tracking-dash-label);
+  --studio-vh: calc(100dvh / var(--page-zoom, 1));
   display: grid;
   grid-template-columns: var(--spacing-dash-side) minmax(0, 1fr);
-  min-height: 100dvh;
+  min-height: var(--studio-vh);
   background: var(--color-ivory);
   color: var(--color-copy);
   font-family: var(--font-sans);
@@ -18,8 +19,8 @@
   padding: 1.5rem 1.25rem 0;
   position: sticky;
   top: 0;
-  height: 100dvh;
-  max-height: 100dvh;
+  height: var(--studio-vh);
+  max-height: var(--studio-vh);
   align-self: start;
   display: flex;
   flex-direction: column;
@@ -164,7 +165,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  min-height: 100dvh;
+  min-height: var(--studio-vh);
 }
 
 .studio-app .studio-top {

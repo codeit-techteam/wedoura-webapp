@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useState } from "react";
 import { VendorTile } from "@/components/cards/VendorTile";
-import { Container } from "@/components/ui/Container";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import type { VendorSummary } from "@/data/types";
 import { cn } from "@/lib/cn";
@@ -24,7 +23,7 @@ export function HomeVendors({ vendors, tabs }: Props) {
 
   return (
     <section aria-label="Featured vendors" className="py-section bg-ivory">
-      <Container>
+      <div className="mx-auto max-w-[90rem] px-[clamp(1.25rem,5vw,5.5rem)]">
         <SectionHeader
           label="Hand-picked for you"
           title={
@@ -73,12 +72,12 @@ export function HomeVendors({ vendors, tabs }: Props) {
           </nav>
         )}
 
-        <ul className="grid grid-cols-1 gap-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-x-[clamp(1rem,1.8vw,1.75rem)] gap-y-[clamp(3rem,6vw,6.25rem)] sm:grid-cols-2 lg:grid-cols-3">
           {shown.map((vendor) => (
             <li key={vendor.slug}>
               <VendorTile
                 vendor={vendor}
-                sizes="(min-width: 64rem) 33vw, (min-width: 40rem) 50vw, 100vw"
+                sizes="(min-width: 90rem) 30rem, (min-width: 64rem) 33vw, (min-width: 40rem) 50vw, 100vw"
               />
             </li>
           ))}
@@ -92,7 +91,7 @@ export function HomeVendors({ vendors, tabs }: Props) {
             See all vendors
           </Link>
         </div>
-      </Container>
+      </div>
     </section>
   );
 }

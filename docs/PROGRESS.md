@@ -37,6 +37,61 @@ Update this file at the end of every session. Build order follows `docs/referenc
 
 ## Session log
 
+### 2026-12-21 · Any photo size; manual 360° for roughly 2:1 photos
+
+- Client decision: no minimum photo size (the 800px floor is gone) and no 4000px floor for 360° photos.
+- `panorama.ts`: new `canBe360` (2:1 within 10%, i.e. 1.8:1 to 2.2:1). The studio's 360° button marks any such photo;
+  other shapes get a note explaining that only a 2:1 panorama works in the viewer. Auto-detection (2:1 ±1% or
+  GPano) is unchanged.
+- `upload.ts` (and the API's `image-processor.ts`): roughly 2:1 photos keep up to 4096px so they stay sharp if marked
+  360° later. Upload hint copy updated. 360 viewer untouched.
+- `docs/api-contract.md` updated. Lint, typecheck, tests (92/92) and build pass.
+
+### 2026-12-21 · Home: bigger vendor tiles, full-bleed planning band
+
+- `HomeVendors`: the grid leaves the 1360px container for the home side frame (`max-w-[90rem]`,
+  `px-[clamp(1.25rem,5vw,5.5rem)]`, column gap `clamp(1rem,1.8vw,1.75rem)`), like the reference `.vgrid`, so the
+  4/5 tiles are larger (≈295px instead of 263px at a 1024px window). `sizes` updated.
+- `HomePlan`: no side margins and no gap between photo and form on desktop (reference `.plan{margin:0;gap:0}`);
+  photo min-height 900px.
+- Lint, typecheck, tests (91/91) and build pass.
+
+### 2026-12-21 · Approval puts the vendor live
+
+- The API now publishes a vendor's listing the moment the admin approves the account, complete or not, and the
+  public index no longer hides listings without a cover photo.
+- Studio: the Publish button (Profile → Business) is no longer locked behind the checklist; the checklist stays
+  as guidance ("A complete profile gets more enquiries"). The overview shows "Publish profile" for any listing
+  that is not live. Draft / in-review status text updated.
+- `demoApprove` (local `/demo` stand-in) creates a published listing, or publishes an existing draft.
+- `docs/api-contract.md`: lifecycle and `/me/listing/publish` row updated (no checklist requirement).
+- Lint, typecheck, tests (91/91) and build pass.
+
+### 2026-12-21 · Approved vendors publish and edit without review
+
+- Profile → Business: "Submit for review" is now "Publish profile" (enabled when the checklist is complete,
+  calls `publishMyListing()` → `POST /api/me/listing/publish`). Once live, the card says changes appear
+  straight away and links to the public profile. Overview button and status texts updated to match.
+- `updateMyListing` (sample mode too) no longer holds new photos, films or interview edits as pending;
+  the interview "In review" badge and the media "Pending" tags are gone.
+- "Also serves": type several cities separated by commas; chips show city names, saved as slugs. Unknown
+  cities are created by the API. The base city select keeps a city that is missing from the list.
+- `docs/api-contract.md` lifecycle and `/me/listing` rows updated.
+- Films: `parseVideoLink` (website and API kept identical) now also accepts YouTube `live/` and
+  `youtube-nocookie` links, Vimeo channel/group links and unlisted Vimeo links (privacy hash kept). The film
+  drawer explains that films are links (not uploads), clears its error once the link is valid, and says
+  exactly what to paste.
+- Studio sidebar: `html { zoom: 0.9 }` also shrinks `100dvh`, so the sidebar stopped at 90% of the window
+  and "Log out" floated above a gap. The zoom is now `--page-zoom` in `globals.css` and the studio uses
+  `--studio-vh: calc(100dvh / var(--page-zoom))`, so the sidebar fills the window and Log out sits at the
+  bottom (checked in the browser).
+- `/vendors`: the "What do you need?" panel was anchored to the narrow first cell of the search bar, so its
+  four columns were crushed with a scrollbar; the cell is now `position: static` (`.dd-cat`) so the panel
+  spans the full search bar. The category tiles show every category (count, or "None listed yet") instead
+  of only those with vendors plus an "All categories" box; desktop gets ←/→ buttons because the rail hides
+  its scrollbar. Filter chips still list only categories with vendors.
+- Lint, typecheck, 91 tests and build pass.
+
 ### 2026-12-21 · Vendor sign-up fixes, samples removed, Mumbai region
 
 - `VendorSignupForm`: a successful remote application now goes straight to `/vendor-studio` (the vendor is

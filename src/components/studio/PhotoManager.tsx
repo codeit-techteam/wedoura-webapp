@@ -11,8 +11,8 @@ import { Label } from "@/components/ui/Label";
 import type { Photo } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { useIsDesktop } from "@/lib/media";
-import { MIN_PANORAMA_WIDTH } from "@/lib/panorama";
-import { filesFromDataTransfer, MIN_LONG_EDGE } from "@/lib/upload";
+import { canBe360 } from "@/lib/panorama";
+import { filesFromDataTransfer } from "@/lib/upload";
 import { uploadListingPhoto } from "@/lib/vendor-api";
 
 type UploadingFile = { key: string; name: string; progress: number };
@@ -119,10 +119,10 @@ export function PhotoManager({
 
   function toggle360(photo: Photo) {
     const making360 = photo.projection !== "equirectangular";
-    if (making360 && photo.width < MIN_PANORAMA_WIDTH) {
+    if (making360 && !canBe360(photo.width, photo.height)) {
       setPanoNote({
         id: photo.id,
-        note: `This photograph is ${photo.width}px wide; 360° photos need at least ${MIN_PANORAMA_WIDTH}px across. Upload the original export from your 360 camera instead.`,
+        note: `This photograph is ${photo.width}×${photo.height}px. A 360° photo is a panorama about twice as wide as it is tall (2:1); anything else looks warped in the viewer.`,
       });
       return;
     }
@@ -214,7 +214,7 @@ export function PhotoManager({
         </button>
         <p className="text-small text-mute">
           {hint ??
-            `JPEG or PNG, at least ${MIN_LONG_EDGE}px on the long edge. 360° photos are spotted automatically and need ${MIN_PANORAMA_WIDTH}px across.`}
+            "JPEG, PNG or WebP. 360° panoramas (2:1) are spotted automatically, or mark one with the 360° button."}
         </p>
         <input
           ref={inputRef}

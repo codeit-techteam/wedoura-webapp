@@ -7,9 +7,11 @@
 
 /* Site-wide density: 100% browser zoom matches the approved 90% look.
    Pair with the lowered xl breakpoint in tokens.css so laptop widths keep
-   the desktop layout (horizontal search, 4-col grids, split nav). */
+   the desktop layout (horizontal search, 4-col grids, split nav).
+   Zoom also scales viewport units: full-height chrome divides by --page-zoom. */
 html {
-  zoom: 0.9;
+  --page-zoom: 0.9;
+  zoom: var(--page-zoom);
 }
 
 @layer base {

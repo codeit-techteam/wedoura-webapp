@@ -13,11 +13,11 @@ export const STATUS_LABEL: Record<ListingStatus, string> = {
 
 /** Plain-words explanation shown on the overview. */
 export const STATUS_EXPLANATION: Record<ListingStatus, string> = {
-  draft: "Only you can see this profile. Finish the checklist, then submit it for review.",
-  in_review: "Wedoura is reviewing your profile. You will see the result here, usually within a few days.",
-  changes_requested: "We looked at your profile and need a few changes before it can go live. See the note below, make the edits, then submit again.",
-  published: "Your profile is live. Text edits go live at once; new photos and films are checked before couples see them.",
-  unpublished: "Your profile has been taken off the public site. Write to us if this is unexpected.",
+  draft: "Only you can see this profile. Publish it from Profile → Business whenever you like.",
+  in_review: "Your profile is not live yet. Publish it from Profile → Business; no review is needed.",
+  changes_requested: "Wedoura left a note on your profile (below). Make the edits you agree with, then publish it from Profile → Business.",
+  published: "Your profile is live. Every change you make, including new photos and films, appears straight away.",
+  unpublished: "Your profile is off the public site. Publish it again from Profile → Business, or write to us if this is unexpected.",
 };
 
 export function StatusBadge({ status, className }: { status: ListingStatus; className?: string }) {
