@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
   IdentityDocumentFields,
@@ -75,6 +76,7 @@ const field =
  * with the "how couples will see you" card and optional Founding Partner checkbox.
  */
 export function VendorSignupForm({ categories, cities, previewImage, remote = false }: Props) {
+  const router = useRouter();
   const [started, setStarted] = useState(false);
   const [step, setStep] = useState(0);
   const [values, setValues] = useState<Values>(EMPTY);
@@ -243,23 +245,23 @@ export function VendorSignupForm({ categories, cities, previewImage, remote = fa
         backUploadToken: uploaded.backUploadToken,
       },
     });
-    setBusy(false);
-    setUploadNote("");
-    if (!result.ok) {
-      if (result.code === "email_exists") {
-        setErrors({ email: "An account with this email already exists. Sign in instead." });
-        setStep(1);
-        return;
-      }
-      if (result.fields) {
-        applyApiFields(result.fields);
-        return;
-      }
-      setFormError(result.error);
+    if (result.ok) {
+      setUploadNote("Opening your studio…");
+      router.replace("/vendor-studio");
       return;
     }
-    setRefNo(result.value.reference);
-    setSent(true);
+    setBusy(false);
+    setUploadNote("");
+    if (result.code === "email_exists") {
+      setErrors({ email: "An account with this email already exists. Sign in instead." });
+      setStep(1);
+      return;
+    }
+    if (result.fields) {
+      applyApiFields(result.fields);
+      return;
+    }
+    setFormError(result.error);
   }
 
   const error = (key: keyof Values) =>
@@ -344,8 +346,8 @@ export function VendorSignupForm({ categories, cities, previewImage, remote = fa
               <p className="font-serif text-h3">A magazine-style profile</p>
               <p className="mt-2 text-mute">
                 Albums, films and open pricing —{" "}
-                <Link href="/vendors/aperture-marigold" className="border-b border-gold pb-0.5 text-ink">
-                  see a sample
+                <Link href="/vendors" className="border-b border-gold pb-0.5 text-ink">
+                  see live profiles
                 </Link>
                 .
               </p>
@@ -499,6 +501,13 @@ export function VendorSignupForm({ categories, cities, previewImage, remote = fa
             </label>
             <input id="su-email" type="email" autoComplete="email" value={values.email} onChange={set("email")} className={cn(field, "mt-3")} />
             {error("email")}
+            {errors.email?.includes("Sign in instead") ? (
+              <p className="mt-2 text-small">
+                <Link href="/vendor/login" className="border-b border-gold pb-0.5 text-ink">
+                  Go to vendor login
+                </Link>
+              </p>
+            ) : null}
           </div>
           <div>
             <label htmlFor="su-password" className="label text-mute">
