@@ -36,6 +36,22 @@ function stripPhotosFor(listing: VendorListing, pending: Set<string>): Photo[] {
   return out;
 }
 
+/** Highlights, or (when the vendor picked none) the cover then portfolio photos, so a card is never blank. 360° photos are skipped. */
+function cardPhotosFor(listing: VendorListing, pending: Set<string>): Photo[] {
+  const cards = visiblePhotos(listing.cardPhotos, pending);
+  if (cards.length > 0) return cards;
+  const candidates = visiblePhotos([...(listing.cover ? [listing.cover] : []), ...listing.portfolio], pending);
+  const seen = new Set<string>();
+  const out: Photo[] = [];
+  for (const photo of candidates) {
+    if (seen.has(photo.id) || photo.projection === "equirectangular") continue;
+    seen.add(photo.id);
+    out.push(photo);
+    if (out.length >= 7) break;
+  }
+  return out;
+}
+
 export function listingToSummary(
   listing: VendorListing,
   categories: NamedRef[],
@@ -56,7 +72,7 @@ export function listingToSummary(
     styles: listing.styles,
     startingPriceINR: listing.startingPriceINR,
     priceUnit: listing.priceUnit,
-    cardPhotos: visiblePhotos(listing.cardPhotos, pending),
+    cardPhotos: cardPhotosFor(listing, pending),
     stripPhotos: stripPhotosFor(listing, pending),
     photoCount: Math.max(
       visiblePhotos(listing.portfolio, pending).length,
