@@ -15,7 +15,7 @@ import { Text } from "@/components/ui/Text";
 import type { Photo as PhotoData } from "@/data/types";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { cn } from "@/lib/cn";
-import { getArticle, listArticles } from "@/lib/api";
+import { articlesFromCms, getArticle, listArticles } from "@/lib/api";
 import { articleSchema } from "@/lib/schema";
 import { pageMeta } from "@/lib/seo";
 
@@ -28,7 +28,11 @@ function articleFigureWidth(photo: PhotoData) {
   return "max-w-3xl";
 }
 
+export const dynamic = "force-dynamic";
+
 export async function generateStaticParams() {
+  // Sanity articles are read at request time (cached by the `sanity` tag).
+  if (articlesFromCms()) return [];
   const { items } = await listArticles({ limit: 10000 });
   return items.map((p) => ({ slug: p.slug }));
 }

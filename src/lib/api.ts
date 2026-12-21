@@ -537,6 +537,11 @@ export interface ArticleListParams {
   limit?: number;
 }
 
+/** True when Journal articles come from Sanity at request time. */
+export function articlesFromCms(): boolean {
+  return isSanityConfigured();
+}
+
 export async function listArticles(params: ArticleListParams = {}): Promise<Paged<BlogPost>> {
   if (isSanityConfigured()) {
     return sanitySoft(
