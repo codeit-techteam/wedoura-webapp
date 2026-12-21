@@ -85,6 +85,18 @@ export async function reuploadIdentityRemote(body: {
   return readEnvelope(res);
 }
 
+export async function changePasswordRemote(body: {
+  currentPassword: string;
+  newPassword: string;
+}): Promise<VendorAuthResult<{ changed: true }>> {
+  const res = await fetch("/api/auth/change-password", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify(body),
+  });
+  return readEnvelope(res);
+}
+
 export function meToAccount(me: VendorMe) {
   return {
     id: me.id,

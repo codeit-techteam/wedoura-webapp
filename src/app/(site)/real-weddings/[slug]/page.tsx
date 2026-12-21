@@ -3,12 +3,15 @@ import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { RealWeddingStory } from "@/components/stories/RealWeddingStory";
 import { getWedding, listAllCities, listWeddings } from "@/lib/api";
+import { isRemoteApi } from "@/lib/api-config";
 import { weddingSchema } from "@/lib/schema";
 import { pageMeta } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
 export async function generateStaticParams() {
+  // Live stories come from the API at request time.
+  if (isRemoteApi()) return [];
   const { items } = await listWeddings({ limit: 10000 });
   return items.map((w) => ({ slug: w.slug }));
 }

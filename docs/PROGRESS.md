@@ -37,6 +37,51 @@ Update this file at the end of every session. Build order follows `docs/referenc
 
 ## Session log
 
+### 2026-12-21 · Real weddings from the admin panel; Journal in Sanity (F-12, RW-01–06, JRN-01–04, SHR-14)
+
+- Real wedding stories are written in wedoura-admin and served by the API (`GET /v1/real-weddings`, `/styles`, `/{slug}`) in the `RealWedding` shape, so the story page is unchanged. `api.ts` reads them through `remoteListWeddings` / `remoteGetWedding` / `remoteListWeddingStyles` (`src/lib/api-remote.ts`) when `API_URL` is set; sample stories otherwise. `/real-weddings/[slug]` skips build-time params on the live site (rendered per request).
+- The Journal stays in Sanity: standalone studio in `studio/` (Sanity 7, own `package.json`, excluded from the website's tsconfig, ESLint and git build output) with the `article` schema; `src/lib/sanity.ts` + `src/lib/sanity-content.ts` read published articles from the public CDN (no token, no new dependency) when `SANITY_PROJECT_ID` is set. `POST /api/revalidate/sanity` (Bearer `SANITY_REVALIDATE_SECRET`) clears the `sanity` cache tag for the publish webhook.
+- `BlogPost.author` (optional) is shown in the article meta line. Story like counts are hidden at 0.
+- Tests: `tests/lib/sanity-content.test.ts` (photo and article mapping, published-only paged query). Lint, typecheck, 97 tests, the website build and the studio build pass.
+- Left: RW-07 (convert the old `real_weddings`).
+
+Next up: the honeymoon backend, then Soulmates.
+
+### 2026-12-21 · Couple accounts on the live site (COUP-01 to COUP-12)
+
+- `/login` (couple) takes a `remote` prop. Live mode signs in and signs up through `/api/auth/couple/sign-in|sign-up` (new `src/lib/couple-session-route.ts`), which store the shared httpOnly session cookie; the browser keeps only a display copy of the account (`remote: true`). "No account with this email" offers to create one; a vendor email points to vendor sign-in. Forgot password uses the shared reset email. Sample mode keeps the demo login (couple@gmail.com / 123456).
+- New accounts go to onboarding (names, wedding month, city, terms); errors from the API are shown on the onboarding card.
+- Shortlist (D-07): the browser shortlist is merged into the account on sign-in, and each heart toggle is saved to the account (`src/lib/saved.ts`).
+- Enquiries sent while signed in are linked to the couple (`/api/enquiries` forwards the session).
+- Account page (`AccountSpace`): live mode refreshes the account, lists the couple's own enquiries with the date sent and status, shows Details save errors, and adds Change password and Delete account (type DELETE). The Alerts tab and the notifications card are hidden on the live site (D-23).
+- "Continue with Google" (COUP-03): `/login` reads the public client ID from `GET /v1/auth/couple/google-config` (server-side, `coupleGoogleClientId`) and renders Google's own button (`GoogleSignInButton`, Google Identity Services, popup). The credential goes to `/api/auth/couple/google`, which sets the session cookie; then the shortlist merge and onboarding run as for email sign-in. With no client ID or the API unreachable the button is hidden. `/login` now renders per request. The vendor login keeps the demo button in sample mode and none on the live site.
+- Lint, typecheck, 92 tests and the build pass. API: needs a Cloud Run redeploy.
+
+Admin Customers (ADM-17) is connected in wedoura-admin. Next up: real weddings and Journal in Sanity, the honeymoon backend, then Soulmates.
+
+### 2026-12-21 · Live-site quick fixes (audit step 1)
+
+- **Honeymoon plan form** (`HoneymoonLandingPlanForm`): now posts to `/api/planning-requests` with
+  `source: "honeymoon"` (travel month, mood, budget, chosen moments). Before, it only saved in the browser.
+- **Package booking** (`PackageBooking`): an enquiry to the agency through `/api/enquiries` when the package has a
+  published agency, otherwise a `honeymoon_package` planning request to the Wedoura team (D-43). The made-up
+  `"wedoura-journeys"` fallback and the `guests: 2` value (not a valid guest band) are gone; guests go in the message.
+- **Stay booking** (`StayBooking`): a real enquiry to the hotel through `/api/enquiries` (adults stay in the message).
+- **Contact form** (`ContactForm`): sends a `contact` planning request (name, email, message) with busy and
+  error states. Before, it sent nothing.
+- **No sample vendors on the live site** (`api.ts`, live mode): the gallery is built from published vendors'
+  photos; honeymoon stays are published Hotels-category vendors with honeymoon details (section hidden when none);
+  real-wedding credit links and package agency links are checked against the API. `/styleguide` reads the
+  bundled placeholder photos through the new `listStyleguidePhotos()`.
+- **Vendor Settings → Identity**: on the live site it shows the real document type and status from `/auth/me`
+  (it always said "No identity document on file yet"). Account WhatsApp shows "—" when unknown.
+- **Vendor Settings → Password** (live site only): new `ChangePasswordCard` → `/api/auth/change-password` →
+  `POST /v1/auth/change-password`; the route swaps in the fresh session cookie so the vendor stays signed in.
+- **Real-wedding photos** (studio → Real weddings): upload up to 24 photos with a submission (signed uploads in
+  live mode, local processing in sample mode). `WeddingSubmission.photos` added to `types.ts`.
+- `docs/api-contract.md`: planning-request sources, change-password row, submission photo flow.
+- Lint, typecheck, tests (92/92) and build pass. Needs the API redeployed (planning sources, change password).
+
 ### 2026-12-21 · Vendor cards never blank
 
 - `listing-view.ts` `cardPhotosFor` (and the API's `listing-mapper.ts`): a vendor with no highlights gets the cover

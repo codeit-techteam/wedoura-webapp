@@ -9,6 +9,7 @@ import type {
   WeddingSubmission,
 } from "@/data/types";
 import { normalizeInquiry } from "@/lib/inquiry";
+import type { VendorMe } from "@/lib/vendor-me";
 
 type RemoteWeddingRow = {
   id: string;
@@ -18,6 +19,7 @@ type RemoteWeddingRow = {
   city: string;
   note?: string;
   couplePermission: boolean;
+  photos?: Photo[];
   status: "submitted" | "published" | "edits_requested" | "rejected";
   adminNote?: string;
   submittedAt: string;
@@ -42,6 +44,8 @@ export type RemoteOverview = {
 type RemoteState = {
   active: boolean;
   account: VendorAccount | null;
+  /** The identity document summary from /auth/me (type and status, never the files). */
+  document: VendorMe["document"];
   listing: (VendorListing & { version?: number }) | null;
   inquiries: Inquiry[];
   overview: RemoteOverview | null;
@@ -50,6 +54,7 @@ type RemoteState = {
 const EMPTY_STATE: RemoteState = {
   active: false,
   account: null,
+  document: null,
   listing: null,
   inquiries: [],
   overview: null,
@@ -152,13 +157,17 @@ function mapSubmissionToListingRow(row: RemoteWeddingRow): WeddingSubmission {
     city: row.city,
     note: row.note,
     adminNote: row.adminNote,
+    photos: row.photos ?? [],
     permission: true,
     status,
     submittedAt: row.submittedAt,
   };
 }
 
-export async function hydrateRemoteVendorStudio(account: VendorAccount): Promise<void> {
+export async function hydrateRemoteVendorStudio(
+  account: VendorAccount,
+  document: VendorMe["document"] = state.document,
+): Promise<void> {
   const [listingRes, enqRes, wedRes, overviewRes] = await Promise.all([
     apiJson<VendorListing & { version?: number }>("/api/me/listing"),
     apiJson<{ items: Inquiry[] }>("/api/me/enquiries"),
@@ -187,6 +196,7 @@ export async function hydrateRemoteVendorStudio(account: VendorAccount): Promise
   setState({
     active: true,
     account,
+    document: document ?? null,
     listing,
     inquiries,
     overview,
@@ -354,6 +364,45 @@ export async function uploadRemoteListingPhoto(
   return { ok: true, photo: doneRes.value.photo };
 }
 
+/** Signed upload of one real-wedding photo; the photo is attached when the submission is sent. */
+export async function uploadRemoteSubmissionPhoto(
+  file: File,
+  submissionKey: string,
+  onProgress?: (pct: number) => void,
+): Promise<{ ok: true; photo: Photo } | { ok: false; error: string }> {
+  const allowed = new Set(["image/jpeg", "image/png", "image/webp"]);
+  const contentType = allowed.has(file.type) ? file.type : "image/jpeg";
+  onProgress?.(5);
+  const signRes = await apiJson<{ uploadUrl: string; stagingPath: string; headers: Record<string, string> }>(
+    "/api/me/wedding-submissions/photos/upload-url",
+    { method: "POST", body: JSON.stringify({ contentType, submissionKey }) },
+  );
+  if (!signRes.ok) return { ok: false, error: `${file.name}: ${signRes.error}` };
+
+  const put = await putFileWithProgress(signRes.value.uploadUrl, file, signRes.value.headers, onProgress);
+  if (!put.ok) {
+    return {
+      ok: false,
+      error:
+        put.status > 0
+          ? `${file.name}: Upload to storage failed (${put.status}).`
+          : `${file.name}: Could not upload to storage.`,
+    };
+  }
+
+  onProgress?.(95);
+  const doneRes = await apiJson<{ photo: Photo }>("/api/me/wedding-submissions/photos/complete", {
+    method: "POST",
+    body: JSON.stringify({
+      stagingPath: signRes.value.stagingPath,
+      alt: file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "),
+    }),
+  });
+  if (!doneRes.ok) return { ok: false, error: `${file.name}: ${doneRes.error}` };
+  onProgress?.(100);
+  return { ok: true, photo: doneRes.value.photo };
+}
+
 export async function createRemoteWeddingSubmission(input: {
   coupleNames: string;
   weddingMonth: string;
@@ -361,6 +410,8 @@ export async function createRemoteWeddingSubmission(input: {
   city: string;
   note?: string;
   couplePermission: boolean;
+  photos?: Photo[];
+  submissionKey?: string;
 }): Promise<{ ok: true; value: WeddingSubmission } | { ok: false; error: string }> {
   const res = await apiJson<RemoteWeddingRow>("/api/me/wedding-submissions", {
     method: "POST",

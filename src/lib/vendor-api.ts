@@ -45,6 +45,7 @@ import {
   publishRemoteListing,
   updateRemoteInquiry,
   uploadRemoteListingPhoto,
+  uploadRemoteSubmissionPhoto,
   useRemoteVendorStore,
   type RemoteOverview,
 } from "@/lib/remote-vendor-store";
@@ -242,6 +243,21 @@ export async function getMyDocuments(): Promise<VendorDocument | null> {
 
 export function useMyDocument(): VendorDocument | null {
   const db = useMockDb();
+  const remote = useRemoteVendorStore();
+  if (remote.active) {
+    const doc = remote.document;
+    if (!doc) return null;
+    return {
+      id: "",
+      vendorId: remote.account?.id ?? "",
+      type: doc.type as VendorIdType,
+      files: [],
+      status: doc.status as VendorDocument["status"],
+      rejectReason: doc.rejectReason,
+      consentAt: "",
+      submittedAt: "",
+    };
+  }
   const account = db.accounts.find((a) => a.id === db.sessionAccountId);
   if (!account?.documentId) return null;
   return db.documents.find((d) => d.id === account.documentId) ?? null;
@@ -493,6 +509,19 @@ export function useMyOverview(): RemoteOverview | null {
   return remote.active ? remote.overview : null;
 }
 
+/** POST /me/wedding-submissions/photos/* — upload one photo for a real-wedding submission. */
+export async function uploadSubmissionPhoto(
+  file: File,
+  submissionKey: string,
+  onProgress?: (pct: number) => void,
+): Promise<{ ok: true; photo: Photo } | { ok: false; error: string }> {
+  if (isRemoteVendorStudioActive()) return uploadRemoteSubmissionPhoto(file, submissionKey, onProgress);
+  onProgress?.(40);
+  const res = await processPhotoFile(file);
+  onProgress?.(100);
+  return res;
+}
+
 /** POST /me/wedding-submissions — submit a real wedding for editorial review. */
 export async function submitWeddingSubmission(input: {
   coupleNames: string;
@@ -501,6 +530,8 @@ export async function submitWeddingSubmission(input: {
   city: string;
   note?: string;
   couplePermission: boolean;
+  photos?: Photo[];
+  submissionKey?: string;
 }): Promise<Result<WeddingSubmission>> {
   if (isRemoteVendorStudioActive()) return createRemoteWeddingSubmission(input);
   const row: WeddingSubmission = {
@@ -510,6 +541,7 @@ export async function submitWeddingSubmission(input: {
     venue: input.venue.trim(),
     city: input.city.trim(),
     note: input.note?.trim() || undefined,
+    photos: input.photos ?? [],
     permission: true,
     status: "pending",
     submittedAt: new Date().toISOString(),

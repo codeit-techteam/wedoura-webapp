@@ -6,9 +6,11 @@ import {
   IdentityDocumentFields,
   type IdentityDraft,
 } from "@/components/profile/IdentityDocumentFields";
+import { ChangePasswordCard } from "@/components/studio/ChangePasswordCard";
 import { ScreenSkeleton } from "@/components/studio/screen";
 import { idTypeNeedsBack, VENDOR_ID_TYPE_LABEL } from "@/lib/identity-document";
 import {
+  isRemoteStudio,
   submitMyDocument,
   useMyAccount,
   useMyDocument,
@@ -96,10 +98,12 @@ export default function SettingsPage() {
           </div>
           <div>
             <dt className="label text-mute">Account WhatsApp</dt>
-            <dd className="mt-1 text-[length:var(--text-dash-body)] text-ink">{account.whatsapp}</dd>
+            <dd className="mt-1 text-[length:var(--text-dash-body)] text-ink">{account.whatsapp || "—"}</dd>
           </div>
         </dl>
       </section>
+
+      {isRemoteStudio() ? <ChangePasswordCard /> : null}
 
       <section className="studio-card" aria-label="Identity">
         <h2 className="studio-section-title">Identity</h2>

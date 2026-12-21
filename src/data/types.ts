@@ -565,6 +565,8 @@ export interface WeddingSubmission {
   permission: true;
   note?: string;
   adminNote?: string;
+  /** Up to 24 photographs the vendor uploaded with the submission. */
+  photos?: Photo[];
   status: "pending" | "featured" | "declined" | "edits_requested";
   submittedAt: string;
 }
@@ -754,6 +756,8 @@ export interface BlogPost {
   category: string;
   date: string; // ISO date
   readMinutes: number;
+  /** Shown when filled (D-38); Sanity defaults it to "Wedoura Editorial". */
+  author?: string;
   cover: Photo;
   body: { heading?: string; paragraphs: string[]; photo?: Photo }[];
 }

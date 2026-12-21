@@ -6,10 +6,13 @@ import { useEffect, useMemo, useState } from "react";
 import { Wordmark } from "@/components/chrome/Wordmark";
 import { Photo } from "@/components/media/Photo";
 import { Button } from "@/components/ui/Button";
-import type { VendorSummary } from "@/data/types";
+import type { InquiryStatus, VendorSummary } from "@/data/types";
 import {
   coupleLogout,
+  deleteCoupleAccountRemote,
+  listMyCoupleEnquiries,
   markCoupleNotificationsRead,
+  refreshCoupleAccount,
   updateCoupleDetails,
   useCoupleAccount,
   useCoupleHydrated,
@@ -19,9 +22,29 @@ import { cn } from "@/lib/cn";
 import { formatPrice } from "@/lib/format";
 import { INQUIRY_STATUS_LABEL, inquiryWeddingLabel } from "@/lib/inquiry";
 import { useSavedVendors, toggleSaved } from "@/lib/saved";
-import { listCoupleInquiries, type CoupleInquiryView } from "@/lib/vendor-api";
+import { changePasswordRemote } from "@/lib/vendor-auth-client";
+import { listCoupleInquiries } from "@/lib/vendor-api";
 
 type Tab = "overview" | "shortlist" | "enquiries" | "compare" | "details" | "notify";
+
+/** One enquiry as the couple sees it: the vendor's status, never their notes. */
+type EnquiryRow = {
+  id: string;
+  vendorName: string;
+  vendorSlug?: string;
+  city: string;
+  wedding: string;
+  sentAt?: string;
+  status: InquiryStatus;
+  message: string;
+};
+
+function sentLabel(iso?: string): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return `Sent ${d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`;
+}
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "overview", label: "Overview" },
@@ -67,7 +90,7 @@ export function AccountSpace() {
     items: [],
   });
   const vendors = savedKey === "" ? [] : fetchedVendors.key === savedKey ? fetchedVendors.items : [];
-  const [inquiries, setInquiries] = useState<CoupleInquiryView[]>([]);
+  const [inquiries, setInquiries] = useState<EnquiryRow[]>([]);
   const [compare, setCompare] = useState<string[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
   const soulmatesProfile = useMySoulmateProfile();
@@ -101,12 +124,39 @@ export function AccountSpace() {
     window.history.replaceState(null, "", `${url.pathname}${url.search}`);
   }
 
+  const remote = account?.remote === true;
+
+  useEffect(() => {
+    if (hydrated && remote) void refreshCoupleAccount();
+  }, [hydrated, remote]);
+
   useEffect(() => {
     if (!account?.email) return;
     const email: string = account.email;
+    const isRemote = account.remote === true;
     let cancelled = false;
     async function load() {
-      const list = await listCoupleInquiries(email);
+      const list: EnquiryRow[] = isRemote
+        ? (await listMyCoupleEnquiries()).map((e) => ({
+            id: e.id,
+            vendorName: e.vendorName,
+            vendorSlug: e.vendorSlug,
+            city: e.city,
+            wedding: e.weddingMonth ? monthLabel(e.weddingMonth) : "—",
+            sentAt: e.createdAt,
+            status: e.status,
+            message: e.message,
+          }))
+        : (await listCoupleInquiries(email)).map((inq) => ({
+            id: inq.id,
+            vendorName: inq.vendorName,
+            vendorSlug: inq.vendorSlug,
+            city: inq.city,
+            wedding: inquiryWeddingLabel(inq),
+            sentAt: inq.createdAt,
+            status: inq.status,
+            message: inq.message,
+          }));
       if (!cancelled) setInquiries(list);
     }
     void load();
@@ -166,6 +216,8 @@ export function AccountSpace() {
   }
 
   const compareVendors = vendors.filter((v) => compare.includes(v.slug));
+  // D-23: no in-app notifications on the live site; each enquiry shows its status instead.
+  const tabs = remote ? TABS.filter((t) => t.id !== "notify") : TABS;
 
   return (
     <div className="acct-shell">
@@ -173,7 +225,7 @@ export function AccountSpace() {
         <Wordmark />
         <nav aria-label="Your wedding">
           <ul className="acct-tabs">
-            {TABS.map((t) => (
+            {tabs.map((t) => (
               <li key={t.id}>
                 <button
                   type="button"
@@ -222,9 +274,11 @@ export function AccountSpace() {
                   ) : null}
                 </Link>
               ) : null}
-              <button type="button" role="menuitem" className="block w-full px-4 py-2 text-left text-small hover:bg-sand" onClick={() => { goTab("notify"); setMenuOpen(false); }}>
-                Notifications
-              </button>
+              {remote ? null : (
+                <button type="button" role="menuitem" className="block w-full px-4 py-2 text-left text-small hover:bg-sand" onClick={() => { goTab("notify"); setMenuOpen(false); }}>
+                  Notifications
+                </button>
+              )}
               <button
                 type="button"
                 role="menuitem"
@@ -249,7 +303,7 @@ export function AccountSpace() {
             month={account.weddingMonth}
             shortlistCount={vendors.length}
             enquiryCount={inquiries.length}
-            unread={unread}
+            unread={remote ? null : unread}
             onTab={goTab}
           />
         )}
@@ -265,17 +319,25 @@ export function AccountSpace() {
           <Compare vendors={compareVendors} onClear={() => setCompare([])} />
         )}
         {tab === "details" && (
-          <Details
-            names={account.names}
-            weddingMonth={account.weddingMonth}
-            city={account.city}
-          />
+          <>
+            <Details
+              names={account.names}
+              weddingMonth={account.weddingMonth}
+              city={account.city}
+            />
+            {remote ? (
+              <>
+                <PasswordSection />
+                <DeleteAccountSection onDeleted={() => router.push("/")} />
+              </>
+            ) : null}
+          </>
         )}
-        {tab === "notify" && <Notifications items={account.notifications} />}
+        {tab === "notify" && !remote && <Notifications items={account.notifications} />}
       </main>
 
       <nav className="acct-bar" aria-label="Your wedding">
-        {TABS.filter((t) => t.id !== "notify").map((t) => (
+        {tabs.filter((t) => t.id !== "notify").map((t) => (
           <button key={t.id} type="button" className={cn(tab === t.id && "on")} onClick={() => goTab(t.id)}>
             {t.label}
           </button>
@@ -299,7 +361,8 @@ function Overview({
   month: string;
   shortlistCount: number;
   enquiryCount: number;
-  unread: number;
+  /** Null when notifications are off (live site, D-23). */
+  unread: number | null;
   onTab: (t: Tab) => void;
 }) {
   return (
@@ -323,11 +386,13 @@ function Overview({
           <p className="mt-3 font-serif text-h2">{enquiryCount}</p>
           <p className="mt-2 text-small text-mute">Status from each vendor</p>
         </button>
-        <button type="button" className="acct-card text-left tap" onClick={() => onTab("notify")}>
-          <p className="label text-gold-deep">Notifications</p>
-          <p className="mt-3 font-serif text-h2">{unread}</p>
-          <p className="mt-2 text-small text-mute">Unread updates</p>
-        </button>
+        {unread === null ? null : (
+          <button type="button" className="acct-card text-left tap" onClick={() => onTab("notify")}>
+            <p className="label text-gold-deep">Notifications</p>
+            <p className="mt-3 font-serif text-h2">{unread}</p>
+            <p className="mt-2 text-small text-mute">Unread updates</p>
+          </button>
+        )}
       </div>
       <div className="mt-10">
         <Button href="/vendors" variant="outline">
@@ -405,7 +470,7 @@ function Shortlist({
   );
 }
 
-function Enquiries({ items }: { items: CoupleInquiryView[] }) {
+function Enquiries({ items }: { items: EnquiryRow[] }) {
   if (items.length === 0) {
     return (
       <div>
@@ -435,7 +500,7 @@ function Enquiries({ items }: { items: CoupleInquiryView[] }) {
                   )}
                 </p>
                 <p className="mt-2 text-small text-mute">
-                  {[inq.city, inquiryWeddingLabel(inq) !== "—" ? inquiryWeddingLabel(inq) : null]
+                  {[inq.city, inq.wedding !== "—" ? inq.wedding : null, sentLabel(inq.sentAt)]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
@@ -511,6 +576,7 @@ function Details({
 }) {
   const [values, setValues] = useState({ names, weddingMonth, city });
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const months = Array.from({ length: 24 }, (_, i) => {
     const d = new Date();
@@ -545,7 +611,13 @@ function Details({
         className="mt-8 grid gap-6"
         onSubmit={async (e) => {
           e.preventDefault();
-          await updateCoupleDetails(values);
+          setSaved(false);
+          const result = await updateCoupleDetails(values);
+          if (!result.ok) {
+            setError(result.error);
+            return;
+          }
+          setError(null);
           setSaved(true);
         }}
       >
@@ -590,6 +662,128 @@ function Details({
           {saved ? (
             <p className="mt-3 text-small text-mute" role="status">
               Saved.
+            </p>
+          ) : null}
+          {error ? (
+            <p className="mt-3 text-small text-ink" role="alert">
+              {error}
+            </p>
+          ) : null}
+        </div>
+      </form>
+    </div>
+  );
+}
+
+const fieldClass =
+  "mt-2 w-full border-b border-line bg-transparent pb-2 text-body outline-offset-4 focus:border-ink";
+
+/** COUP-11: change password (live site). Same endpoint and rules as vendors. */
+function PasswordSection() {
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  return (
+    <div className="mt-14 max-w-lg border-t border-line pt-10">
+      <h2 className="font-serif text-h3">Password</h2>
+      <form
+        className="mt-6 grid gap-6"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (next.length < 8) {
+            setMessage({ ok: false, text: "The new password needs at least 8 characters." });
+            return;
+          }
+          setBusy(true);
+          const result = await changePasswordRemote({ currentPassword: current, newPassword: next });
+          setBusy(false);
+          if (!result.ok) {
+            setMessage({ ok: false, text: result.error });
+            return;
+          }
+          setCurrent("");
+          setNext("");
+          setMessage({ ok: true, text: "Password changed." });
+        }}
+      >
+        <label className="block">
+          <span className="label text-gold-deep">Current password</span>
+          <input
+            type="password"
+            autoComplete="current-password"
+            className={fieldClass}
+            value={current}
+            onChange={(e) => setCurrent(e.target.value)}
+          />
+        </label>
+        <label className="block">
+          <span className="label text-gold-deep">New password (8 or more characters)</span>
+          <input
+            type="password"
+            autoComplete="new-password"
+            className={fieldClass}
+            value={next}
+            onChange={(e) => setNext(e.target.value)}
+          />
+        </label>
+        <div>
+          <Button type="submit" disabled={busy}>
+            {busy ? "Saving…" : "Change password"}
+          </Button>
+          {message ? (
+            <p className="mt-3 text-small text-ink" role={message.ok ? "status" : "alert"}>
+              {message.text}
+            </p>
+          ) : null}
+        </div>
+      </form>
+    </div>
+  );
+}
+
+/** COUP-12 / D-22: the couple deletes their own account after typing DELETE. */
+function DeleteAccountSection({ onDeleted }: { onDeleted: () => void }) {
+  const [confirm, setConfirm] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  return (
+    <div className="mt-14 max-w-lg border-t border-line pt-10">
+      <h2 className="font-serif text-h3">Delete account</h2>
+      <p className="mt-3 text-mute">
+        This removes your account, wedding details and shortlist. Enquiries you already sent stay with the vendors.
+      </p>
+      <form
+        className="mt-6 grid gap-6"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (confirm !== "DELETE") {
+            setError("Type DELETE to confirm.");
+            return;
+          }
+          setBusy(true);
+          const result = await deleteCoupleAccountRemote(confirm);
+          setBusy(false);
+          if (!result.ok) {
+            setError(result.error);
+            return;
+          }
+          onDeleted();
+        }}
+      >
+        <label className="block">
+          <span className="label text-gold-deep">Type DELETE to confirm</span>
+          <input className={fieldClass} value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+        </label>
+        <div>
+          <Button type="submit" variant="outline" disabled={busy}>
+            {busy ? "Deleting…" : "Delete my account"}
+          </Button>
+          {error ? (
+            <p className="mt-3 text-small text-ink" role="alert">
+              {error}
             </p>
           ) : null}
         </div>
