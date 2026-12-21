@@ -45,6 +45,14 @@ Update this file at the end of every session. Build order follows `docs/referenc
 - Tests: `tests/lib/sanity-content.test.ts` (photo and article mapping, published-only paged query). Lint, typecheck, 97 tests, the website build and the studio build pass.
 - Left: RW-07 (convert the old `real_weddings`).
 
+### 2026-12-21 · Sample stories and articles served from the backend
+
+- The live site looked empty once stories came from the API and articles from Sanity. The same six sample stories and six articles are now backend content, so the pages look exactly as before and the team can edit or delete them: stories in wedoura-admin (`web_stories`, `sample: true`, photos and clips in the media bucket), articles in the Sanity studio (ids `sample-article-<slug>`).
+- `scripts/export-editorial-samples.ts` (`npx tsx scripts/export-editorial-samples.ts`) writes the server's `stories-sample-data.json` and `studio/.sample-import/articles.ndjson` (git-ignored; imported with `npx sanity dataset import … --dataset production --missing`). Chapters with plain photos are exported as captionless figures, which the story page already renders the same way.
+- Story like counts start at 0 from the API (the sample totals were invented), so the number is hidden until people like a story.
+- Fix: `/blogs/[slug]` is now `force-dynamic` and skips build-time params when Sanity is set (`articlesFromCms()` in api.ts), like the other live-data pages. A build made while Sanity was empty returned 500 for every article.
+- Lint, typecheck, 97 tests and the build pass.
+
 Next up: the honeymoon backend, then Soulmates.
 
 ### 2026-12-21 · Couple accounts on the live site (COUP-01 to COUP-12)
