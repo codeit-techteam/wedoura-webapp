@@ -13,12 +13,15 @@ import type { SubnavSection } from "@/components/profile/StickySubnav";
 import { Accordion } from "@/components/ui/Accordion";
 import type { Experience } from "@/data/types";
 import { getExperience, getHoneymoonPackage, getPhoto, getVendor, listHoneymoonPackages } from "@/lib/api";
+import { isRemoteApi } from "@/lib/api-config";
 import { formatINR } from "@/lib/format";
 import { pageMeta } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
 export async function generateStaticParams() {
+  // Live packages come from the API at request time.
+  if (isRemoteApi()) return [];
   const packages = await listHoneymoonPackages();
   return packages.map((pkg) => ({ slug: pkg.slug }));
 }
@@ -57,7 +60,7 @@ export default async function HoneymoonPackagePage({ params }: PageProps<"/honey
     Promise.all((pkg.momentSlugs ?? []).map((s) => getExperience(s))).then(
       (list) => list.filter(Boolean) as Experience[],
     ),
-    Promise.all((pkg.stays ?? []).map(async (s) => (s.photoId ? await getPhoto(s.photoId) : undefined))),
+    Promise.all((pkg.stays ?? []).map(async (s) => s.photo ?? (s.photoId ? await getPhoto(s.photoId) : undefined))),
   ]);
 
   const from = packageFromPrice(pkg);

@@ -2,8 +2,7 @@ import type { MetadataRoute } from "next";
 import {
   listArticles,
   listCategoryCityPairs,
-  listDestinations,
-  listHoneymoonPackages,
+  listHoneymoonSitemap,
   listSitemapVendors,
   listStays,
   listWeddings,
@@ -17,15 +16,19 @@ import { absoluteUrl } from "@/lib/site-config";
  * listSitemapVendors / listVendors guarantees.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [vendors, weddings, articles, pairs, places, packages, stays] = await Promise.all([
+  const [vendors, weddings, articles, pairs, honeymoon, stays] = await Promise.all([
     listSitemapVendors(),
     listWeddings({ limit: 10000 }),
     listArticles({ limit: 10000 }),
     listCategoryCityPairs(),
-    listDestinations(),
-    listHoneymoonPackages(),
+    listHoneymoonSitemap(),
     listStays(),
   ]);
+  const vendorUpdated = new Map(vendors.map((v) => [v.slug, v.updatedAt]));
+  const dated = (path: string, updatedAt?: string) => ({
+    url: absoluteUrl(path),
+    ...(updatedAt ? { lastModified: updatedAt } : {}),
+  });
 
   const staticPages: MetadataRoute.Sitemap = [
     "/",
@@ -54,8 +57,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...pairs.map((p) => ({ url: absoluteUrl(`/vendors/${p.category}/${p.city}`) })),
     ...weddings.items.map((w) => ({ url: absoluteUrl(`/real-weddings/${w.slug}`), lastModified: w.date })),
     ...articles.items.map((a) => ({ url: absoluteUrl(`/blogs/${a.slug}`), lastModified: a.date })),
-    ...places.map((d) => ({ url: absoluteUrl(`/honeymoon/${d.slug}`) })),
-    ...packages.map((p) => ({ url: absoluteUrl(`/honeymoon/packages/${p.slug}`) })),
-    ...stays.map((s) => ({ url: absoluteUrl(`/honeymoon/stays/${s.slug}`) })),
+    ...honeymoon.destinations.map((d) => dated(`/honeymoon/${d.slug}`, d.updatedAt)),
+    ...honeymoon.packages.map((p) => dated(`/honeymoon/packages/${p.slug}`, p.updatedAt)),
+    ...stays.map((s) => dated(`/honeymoon/stays/${s.slug}`, vendorUpdated.get(s.slug))),
   ];
 }

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isRemoteApi } from "@/lib/api-config";
 import { backendPost, visitorIpFromRequest } from "@/lib/backend";
-import type { InquirySource } from "@/data/types";
+import type { InquiryBooking, InquirySource } from "@/data/types";
 import { createInquiry } from "@/lib/vendor-api";
 import { readVendorSessionCookie } from "@/lib/vendor-session";
 
@@ -47,6 +47,10 @@ export async function POST(request: Request) {
     guests: typeof body.guests === "number" ? body.guests : body.guests ? Number(body.guests) : undefined,
     budget: body.budget ? String(body.budget) : undefined,
     collection: body.collection ? String(body.collection) : undefined,
+    booking:
+      body.booking && typeof body.booking === "object" && !Array.isArray(body.booking)
+        ? (body.booking as InquiryBooking)
+        : undefined,
     coupleEmail: body.coupleEmail ? String(body.coupleEmail) : undefined,
   });
 

@@ -364,6 +364,20 @@ export type InquirySource =
   | "listing"
   | "compare";
 
+/** HNY-10: what a couple chose on a honeymoon stay or package booking form. */
+export interface InquiryBooking {
+  /** Stay dates (YYYY-MM-DD). */
+  checkIn?: string;
+  checkOut?: string;
+  /** Package arrival (YYYY-MM-DD). */
+  arrival?: string;
+  /** 1 to 4. */
+  guests?: number;
+  room?: string;
+  moments?: string[];
+  requests?: string;
+}
+
 /**
  * One couple enquiry against a listing. Only form submissions appear —
  * never vendor-added leads. Status is New / Replied / Booked / Closed.
@@ -387,6 +401,8 @@ export interface Inquiry {
   message: string;
   /** Package / collection label when the form had one. */
   collection?: string;
+  /** Honeymoon stay or package "Request to book" details (source package_book). */
+  booking?: InquiryBooking;
   source: InquirySource;
   status: InquiryStatus;
   closeReason?: InquiryCloseReason;
@@ -907,7 +923,10 @@ export interface PackageStayHighlight {
   name: string;
   description?: string;
   nights?: number;
+  /** A photo from the built-in library (sample content). */
   photoId?: string;
+  /** An uploaded photo; wins over photoId. */
+  photo?: Photo;
   staySlug?: string;
 }
 
@@ -983,6 +1002,12 @@ export interface CoupleAccount {
   shortlist: string[];
 }
 
+/** GET /sitemap/honeymoon (HNY-12): published slugs; updatedAt is ISO when the backend has it. */
+export interface HoneymoonSitemap {
+  destinations: { slug: string; updatedAt?: string }[];
+  packages: { slug: string; updatedAt?: string }[];
+}
+
 export interface PlanningRequest {
   id: string;
   name: string;
@@ -994,6 +1019,8 @@ export interface PlanningRequest {
   weddingMonth?: string;
   /** Honeymoon requests: the mood the couple picked (Beach, Hills, …). */
   mood?: string;
+  /** Honeymoon requests: the moments in the couple's plan (names). */
+  moments?: string[];
   note?: string;
   createdAt: string;
 }

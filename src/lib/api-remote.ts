@@ -4,9 +4,13 @@
  */
 import { permanentRedirect } from "next/navigation";
 import type {
+  HoneymoonSitemap,
   Category,
   CategorySlug,
   City,
+  Destination,
+  Experience,
+  HoneymoonPackage,
   Paged,
   RealWedding,
   VendorDetail,
@@ -328,8 +332,54 @@ export async function remoteListWeddingStyles(): Promise<string[]> {
   return backendGetSoft<string[]>("real-weddings/styles", []);
 }
 
+/* Honeymoon content (HNY-01…HNY-05): written in wedoura-admin, published only. */
+
+const EMPTY_PAGE = { items: [], total: 0, page: 1, pageCount: 0 };
+
+async function getOrUndefined<T>(path: string, notFoundCode: string): Promise<T | undefined> {
+  try {
+    return await backendGet<T>(path);
+  } catch (err) {
+    if (err instanceof BackendHttpError && (err.status === 404 || err.code === notFoundCode)) return undefined;
+    throw err;
+  }
+}
+
+export async function remoteListDestinations(): Promise<Destination[]> {
+  return (await backendGetSoft<Paged<Destination>>("honeymoon/destinations", EMPTY_PAGE)).items;
+}
+
+export async function remoteGetDestination(slug: string): Promise<Destination | undefined> {
+  return getOrUndefined(`honeymoon/destinations/${encodeURIComponent(slug)}`, "destination_not_found");
+}
+
+export async function remoteListExperiences(mood?: string): Promise<Experience[]> {
+  return (await backendGetSoft<Paged<Experience>>("honeymoon/experiences", EMPTY_PAGE, { mood })).items;
+}
+
+export async function remoteGetExperience(slug: string): Promise<Experience | undefined> {
+  return getOrUndefined(`honeymoon/experiences/${encodeURIComponent(slug)}`, "experience_not_found");
+}
+
+export async function remoteListPackages(params: { mood?: string; destination?: string }): Promise<HoneymoonPackage[]> {
+  return (
+    await backendGetSoft<Paged<HoneymoonPackage>>("honeymoon/packages", EMPTY_PAGE, {
+      mood: params.mood,
+      destination: params.destination,
+    })
+  ).items;
+}
+
+export async function remoteGetPackage(slug: string): Promise<HoneymoonPackage | undefined> {
+  return getOrUndefined(`honeymoon/packages/${encodeURIComponent(slug)}`, "package_not_found");
+}
+
 export async function remoteListSitemapVendors(): Promise<
   { slug: string; category: string; updatedAt: string }[]
 > {
   return backendGetSoft("sitemap/vendors", []);
+}
+
+export async function remoteListHoneymoonSitemap(): Promise<HoneymoonSitemap> {
+  return backendGetSoft<HoneymoonSitemap>("sitemap/honeymoon", { destinations: [], packages: [] });
 }

@@ -37,6 +37,41 @@ Update this file at the end of every session. Build order follows `docs/referenc
 
 ## Session log
 
+### 2026-12-22 · Honeymoon booking and plan forms reach the backend; honeymoon sitemap dates (HNY-10–12)
+
+- Stay and package "Request to book" now send the booking as structured fields (`booking: InquiryBooking` on the enquiry: dates, guests, room, moments, special requests) as well as in the message. Special requests are capped at 1,000 characters. New type `InquiryBooking`; `Inquiry.booking?` and `PlanningRequest.moments?` added (admin `shared.ts` matches).
+- The plan form on each destination page (`HoneymoonPlanForm`) now sends a planning request with source "honeymoon" (before, it only showed a message). The partner's name joins the name; destination, nights and the message go in the note; travel month is a month picker so it arrives as YYYY-MM.
+- Fixed: in local mode (no `API_URL`) every planning form returned an error because `/api/planning-requests` called a `"use client"` module from the server. `journey-api.ts` is now a plain module. The live site was not affected.
+- Sitemap: destinations and packages get `lastModified` from the new `GET /v1/sitemap/honeymoon` (`listHoneymoonSitemap()` in `api.ts`; empty lists if the API fails, local mode has no dates). Stays use their vendor's date.
+- `docs/api-contract.md`: enquiry `booking` rules, honeymoon mood rule, sitemap endpoint.
+- Checked at 390px on `/honeymoon/goa` against a local production build: the form sends the expected body and shows the thank-you state, no horizontal overflow.
+- Lint, typecheck, 98 tests and the build pass.
+
+Next up: Soulmates (SOUL-01–16, ADM-22), then RW-07.
+
+### 2026-12-22 · Hotel and agency honeymoon details in the dashboard (HNY-06–09)
+
+- New screen `/vendor-studio/profile/honeymoon` ("Honeymoon details" in the Profile sections, shown only for the `hotels` and `travel-agencies` categories). Hotels edit property type, official star rating (D-42), overview headline, moods, rooms (with a photo picked from their uploads), meal plans, honeymoon touches, policies, dining, evening note and getting there, plus their own experiences (name, description, price or included). Agencies edit destinations and registrations. Other categories see a note pointing to Business details.
+- Fields in `src/components/studio/TravelFields.tsx`; saves go through `updateMyListing` (autosave) like every other profile screen. The mood list moved to `src/lib/honeymoon-moods.ts` so the dashboard and `api.ts` share it.
+- The API now checks these fields on save and returns them field by field (server `travel-profile.ts`); rules are in `docs/api-contract.md` under `PATCH /v1/me/listing`.
+- Checked in the browser at 390px in demo mode: existing details load into every field, adding a room autosaves, no horizontal overflow. The local mock store keeps a trimmed copy of each sample listing without `travel`, so the demo hotel's screen starts empty.
+- Agency destinations and registrations are saved but not yet shown on any public page.
+- Lint, typecheck, 97 tests and the build pass.
+
+### 2026-12-22 · Honeymoon content from the backend (HNY-01–05, part 1)
+
+- Destinations, experiences and packages now come from the API when `API_URL` is set (`remoteListDestinations`, `remoteGetDestination`, `remoteListExperiences`, `remoteGetExperience`, `remoteListPackages`, `remoteGetPackage` in `src/lib/api-remote.ts`, switched in `api.ts`). They will be written in wedoura-admin (decision D-40); the admin screens are part 2.
+- The six destinations, six experiences and four packages are seeded into the backend as `sample: true` content with their photos in the media bucket, so the pages look exactly as before. `scripts/export-editorial-samples.ts` now also writes the server's `honeymoon-sample-data.json` (a stay's built-in `photoId` is exported as its full `photo`).
+- `PackageStayHighlight` gains optional `photo` (an uploaded photo; wins over `photoId`). The package page uses it.
+- `/honeymoon/[slug]` is now `force-dynamic`; it and `/honeymoon/packages/[slug]` skip build-time params on the live site.
+- Checked against a local API: `/honeymoon`, destination pages, `/honeymoon/packages` (also `?mood=Beach`) and package pages render text identical to the live site, photos load, unknown slugs 404.
+- Lint, typecheck, 97 tests and the build pass.
+- Deploy order: redeploy the API first, then push this.
+
+- Part 2 (same day): the admin panel now edits, publishes and deletes destinations, experiences and packages (`/honeymoon` in wedoura-admin, `/v1/admin/honeymoon` in the API). No website change was needed; published edits show within seconds.
+
+Next up: check that the honeymoon booking and plan forms send every field (HNY-10/11), HNY-12 (sitemap), then Soulmates.
+
 ### 2026-12-21 · Real weddings from the admin panel; Journal in Sanity (F-12, RW-01–06, JRN-01–04, SHR-14)
 
 - Real wedding stories are written in wedoura-admin and served by the API (`GET /v1/real-weddings`, `/styles`, `/{slug}`) in the `RealWedding` shape, so the story page is unchanged. `api.ts` reads them through `remoteListWeddings` / `remoteGetWedding` / `remoteListWeddingStyles` (`src/lib/api-remote.ts`) when `API_URL` is set; sample stories otherwise. `/real-weddings/[slug]` skips build-time params on the live site (rendered per request).

@@ -22,6 +22,7 @@ import { emptyListing, readDb, resetDb, useHydrated, useMockDb, writeDb, type Mo
 import type {
   CategorySlug,
   Inquiry,
+  InquiryBooking,
   InquiryCloseReason,
   InquirySource,
   InquiryStatus,
@@ -582,6 +583,7 @@ export type CreateInquiryInput = {
   guests?: number;
   budget?: string;
   collection?: string;
+  booking?: InquiryBooking;
   coupleEmail?: string;
 };
 
@@ -607,6 +609,7 @@ export async function createInquiry(input: CreateInquiryInput): Promise<Result<I
     guests: input.guests,
     budget: input.budget?.trim() || undefined,
     collection: input.collection?.trim() || undefined,
+    booking: input.booking,
     source: input.source,
     coupleEmail: input.coupleEmail?.trim().toLowerCase() || undefined,
     status: "new",

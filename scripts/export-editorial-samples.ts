@@ -4,6 +4,8 @@
  *
  *   stories  → ../wedoura/server/scripts/web/stories-sample-data.json
  *              then, in the server: npm run web:seed-stories -- --yes
+ *   honeymoon → ../wedoura/server/scripts/web/honeymoon-sample-data.json
+ *              then, in the server: npm run web:seed-honeymoon -- --yes
  *   articles → studio/.sample-import/articles.ndjson (git-ignored, holds local file paths)
  *              then, in studio/: npx sanity dataset import .sample-import/articles.ndjson production --missing
  *
@@ -12,7 +14,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import { pathToFileURL } from "url";
-import type { BlogPost, Photo, RealWedding } from "../src/data/types";
+import type { BlogPost, HoneymoonPackage, Photo, RealWedding } from "../src/data/types";
 
 const root = path.resolve(__dirname, "..");
 const publicDir = path.join(root, "public");
@@ -62,20 +64,48 @@ function exportArticle(post: BlogPost) {
   };
 }
 
+/** Package stays point at library photos by id; the backend stores the photo itself. */
+function exportPackage(pkg: HoneymoonPackage, photoById: Map<string, Photo>) {
+  return {
+    ...pkg,
+    stays: pkg.stays?.map(({ photoId, ...stay }) => {
+      const photo = photoId ? photoById.get(photoId) : undefined;
+      if (photoId && !photo) throw new Error(`Unknown photo ${photoId} in ${pkg.slug}`);
+      return photo ? { ...stay, photo } : stay;
+    }),
+  };
+}
+
 async function main() {
   delete process.env.WEDOURA_SEED;
   const { realWeddings } = await import("../src/data/real-weddings");
   const { blogPosts } = await import("../src/data/blogs");
+  const { destinations } = await import("../src/data/honeymoon");
+  const { experiences, honeymoonPackages } = await import("../src/data/journey");
+  const { photoList } = await import("../src/data/photos");
+  const photoById = new Map(photoList.map((p) => [p.id, p]));
 
-  const storiesOut = path.resolve(root, "../../wedoura/server/scripts/web/stories-sample-data.json");
-  fs.mkdirSync(path.dirname(storiesOut), { recursive: true });
+  const serverDir = path.resolve(root, "../../wedoura/server/scripts/web");
+  fs.mkdirSync(serverDir, { recursive: true });
+  const storiesOut = path.join(serverDir, "stories-sample-data.json");
   fs.writeFileSync(storiesOut, `${JSON.stringify({ stories: realWeddings.map(exportStory) }, null, 2)}\n`);
+
+  const honeymoonOut = path.join(serverDir, "honeymoon-sample-data.json");
+  const honeymoon = {
+    destinations,
+    experiences,
+    packages: honeymoonPackages.map((pkg) => exportPackage(pkg, photoById)),
+  };
+  fs.writeFileSync(honeymoonOut, `${JSON.stringify(honeymoon, null, 2)}\n`);
 
   const articlesOut = path.join(root, "studio/.sample-import/articles.ndjson");
   fs.mkdirSync(path.dirname(articlesOut), { recursive: true });
   fs.writeFileSync(articlesOut, `${blogPosts.map((post) => JSON.stringify(exportArticle(post))).join("\n")}\n`);
 
   console.log(`Stories: ${realWeddings.length} → ${storiesOut}`);
+  console.log(
+    `Honeymoon: ${destinations.length} destinations, ${experiences.length} experiences, ${honeymoonPackages.length} packages → ${honeymoonOut}`,
+  );
   console.log(`Articles: ${blogPosts.length} → ${articlesOut}`);
 }
 

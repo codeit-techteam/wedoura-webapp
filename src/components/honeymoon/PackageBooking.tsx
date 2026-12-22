@@ -104,6 +104,12 @@ export function PackageBooking({ pkg, moments, children }: Props) {
           collection: chosen?.name,
           message: lines.join("\n"),
           source: "package_book",
+          booking: {
+            arrival,
+            guests: 2,
+            moments: pickedMoments.map((m) => m.name),
+            requests: requests.trim() || undefined,
+          },
           coupleEmail: getCoupleEmail() ?? undefined,
         })
       : await submitPlanningRequest({
@@ -327,6 +333,7 @@ export function PackageBooking({ pkg, moments, children }: Props) {
                   <input
                     placeholder="Jain meals, anniversary surprise, extra night…"
                     value={requests}
+                    maxLength={1000}
                     onChange={(e) => setRequests(e.target.value)}
                   />
                 </label>

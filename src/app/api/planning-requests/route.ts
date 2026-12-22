@@ -34,6 +34,12 @@ export async function POST(request: Request) {
     weddingDate: body.weddingDate ? String(body.weddingDate) : undefined,
     city: body.city ? String(body.city) : undefined,
     budget: body.budget ? String(body.budget) : undefined,
+    weddingMonth: body.travelMonth ? String(body.travelMonth) : undefined,
+    mood: body.mood ? String(body.mood) : undefined,
+    moments: Array.isArray(body.moments)
+      ? body.moments.filter((m): m is string => typeof m === "string")
+      : undefined,
+    note: body.note ? String(body.note) : undefined,
   });
 
   return NextResponse.json({ ok: true, value: { id: created.id } });

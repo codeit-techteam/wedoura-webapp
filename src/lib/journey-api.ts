@@ -1,5 +1,3 @@
-"use client";
-
 import type { PlanningRequest, SoulmatesWaitlist } from "@/data/types";
 
 const KEY = "wedoura:journey";
@@ -45,6 +43,7 @@ export interface PlanningRequestInput {
   /** Honeymoon planning: travel month (YYYY-MM) and mood. */
   weddingMonth?: string;
   mood?: string;
+  moments?: string[];
   note?: string;
 }
 
@@ -59,6 +58,7 @@ export function createPlanningRequest(input: PlanningRequestInput): PlanningRequ
     budget: input.budget,
     weddingMonth: input.weddingMonth,
     mood: input.mood,
+    moments: input.moments?.length ? input.moments : undefined,
     note: input.note,
     createdAt: new Date().toISOString(),
   };

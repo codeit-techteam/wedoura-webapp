@@ -11,9 +11,14 @@ import { Container } from "@/components/ui/Container";
 import { Label } from "@/components/ui/Label";
 import { Text } from "@/components/ui/Text";
 import { getDestination, listDestinations } from "@/lib/api";
+import { isRemoteApi } from "@/lib/api-config";
 import { pageMeta } from "@/lib/seo";
 
+export const dynamic = "force-dynamic";
+
 export async function generateStaticParams() {
+  // Live destinations come from the API at request time.
+  if (isRemoteApi()) return [];
   const all = await listDestinations();
   return all.map((d) => ({ slug: d.slug }));
 }

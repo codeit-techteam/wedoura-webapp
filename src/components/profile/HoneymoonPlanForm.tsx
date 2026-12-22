@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
+import { submitPlanningRequest } from "@/lib/forms-client";
 
 type Props = {
   destinationName: string;
@@ -33,30 +34,58 @@ const field =
   "w-full border-b border-line bg-transparent pb-2 text-body text-ink outline-offset-4 placeholder:text-mute/60 focus:border-ink";
 
 /**
- * Honeymoon planning inquiry. Screen only: validates, shows success, sends nothing.
+ * Honeymoon planning inquiry on a destination page. Sends a planning request with
+ * source "honeymoon"; the partner joins the name, and destination, nights and the
+ * message go in the note (the API has no fields for them).
  */
 export function HoneymoonPlanForm({ destinationName }: Props) {
   const [values, setValues] = useState<Values>(EMPTY);
   const [errors, setErrors] = useState<Partial<Record<keyof Values, string>>>({});
+  const [formError, setFormError] = useState("");
+  const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
 
   const set = (key: keyof Values) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setValues((v) => ({ ...v, [key]: e.target.value }));
 
-  function onSubmit(e: FormEvent) {
+  async function onSubmit(e: FormEvent) {
     e.preventDefault();
     const next = validate(values);
     setErrors(next);
-    if (Object.keys(next).length === 0) setSent(true);
+    setFormError("");
+    if (Object.keys(next).length > 0) return;
+    const name = values.name.trim();
+    const partner = values.partner.trim();
+    const nights = values.nights.trim();
+    const note = [
+      `Destination: ${destinationName}`,
+      nights ? `Nights: ${nights}` : "",
+      "",
+      values.message.trim(),
+    ]
+      .filter((line, i) => line || i === 2)
+      .join("\n");
+    setBusy(true);
+    const result = await submitPlanningRequest({
+      source: "honeymoon",
+      name: partner ? `${name} & ${partner}` : name,
+      whatsapp: values.whatsapp.replace(/\D/g, "").slice(-10),
+      travelMonth: values.travelMonth || undefined,
+      note,
+    });
+    setBusy(false);
+    if (!result.ok) {
+      setFormError(result.error);
+      return;
+    }
+    setSent(true);
   }
 
   if (sent) {
     return (
       <div className="bg-white px-6 py-10 md:px-10 md:py-12" role="status">
         <p className="font-serif text-h2">Thank you. We will reply with ideas for {destinationName}.</p>
-        <p className="mt-4 max-w-prose text-mute">
-          Nothing was actually sent; forms go live with the backend. This screen shows the success state.
-        </p>
+        <p className="mt-4 max-w-prose text-mute">Our team replies on WhatsApp within 24 hours.</p>
         <Button
           variant="link"
           className="mt-6"
@@ -115,8 +144,7 @@ export function HoneymoonPlanForm({ destinationName }: Props) {
         </label>
         <input
           id="hm-month"
-          type="text"
-          placeholder="e.g. March 2027"
+          type="month"
           value={values.travelMonth}
           onChange={set("travelMonth")}
           className={cn(field, "mt-3")}
@@ -135,6 +163,7 @@ export function HoneymoonPlanForm({ destinationName }: Props) {
         <textarea
           id="hm-message"
           rows={4}
+          maxLength={1800}
           value={values.message}
           onChange={set("message")}
           placeholder={`Dates, budget sense, and anything you want from ${destinationName}.`}
@@ -142,8 +171,15 @@ export function HoneymoonPlanForm({ destinationName }: Props) {
         />
         {error("message")}
       </div>
-      <div>
-        <Button type="submit">Plan it with us</Button>
+      <div className="md:col-span-2">
+        {formError ? (
+          <p className="mb-4 text-small text-ink" role="alert">
+            {formError}
+          </p>
+        ) : null}
+        <Button type="submit" disabled={busy}>
+          {busy ? "Sending…" : "Plan it with us"}
+        </Button>
       </div>
     </form>
   );

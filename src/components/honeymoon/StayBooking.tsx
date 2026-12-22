@@ -109,6 +109,14 @@ export function StayBooking({ slug, name, cityName, cover, rooms, roomPhotos, mo
       weddingMonth: checkIn.slice(0, 7),
       message: lines.join("\n"),
       source: "package_book",
+      booking: {
+        checkIn,
+        checkOut,
+        guests: adults,
+        room: chosenRoom?.name,
+        moments: pickedMoments.map((m) => m.name),
+        requests: requests.trim() || undefined,
+      },
       coupleEmail: getCoupleEmail() ?? undefined,
     });
     setBusy(false);
@@ -294,6 +302,7 @@ export function StayBooking({ slug, name, cityName, cover, rooms, roomPhotos, mo
                 <input
                   placeholder="Anniversary cake, late check-out, a quiet room…"
                   value={requests}
+                  maxLength={1000}
                   onChange={(e) => setRequests(e.target.value)}
                 />
               </label>
