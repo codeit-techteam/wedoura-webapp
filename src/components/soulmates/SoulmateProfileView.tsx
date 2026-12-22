@@ -1,18 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import type { SoulmateProfile } from "@/data/types";
-import { getDocumentObjectUrl } from "@/lib/document-store";
+import { useState } from "react";
+import type { SoulmateMemberProfile, SoulmateProfile } from "@/data/types";
+import { useMemberPhotoUrls } from "@/components/soulmates/useMemberPhotoUrls";
 import { SITE_EMAIL } from "@/lib/site-config";
 import {
-  ageFromDob,
   formatHeightCm,
-  isFamilyLed,
   preferencesFitBothWays,
-  publicDisplayName,
   sharedValues,
-  whatsappForProfile,
   type SoulmateIntroView,
 } from "@/lib/soulmates-api";
 import { TINTS } from "@/components/soulmates/soulmates-create-constants";
@@ -26,7 +22,8 @@ const REPORT_REASONS = [
 ];
 
 type Props = {
-  profile: SoulmateProfile;
+  /** What the server lets this viewer see (or the member's own profile, for the preview). */
+  profile: SoulmateMemberProfile;
   /** When viewing another member via an introduction. */
   intro?: SoulmateIntroView;
   /** Own profile preview. */
@@ -50,49 +47,20 @@ export function SoulmateProfileView({
   onBlock,
   busy,
 }: Props) {
-  const mutual = intro?.mutual ?? false;
-  const revealPhotos = preview || intro?.revealPhotos || false;
-  const revealContact = preview ? false : mutual;
-  const name = publicDisplayName(profile);
-  const age = ageFromDob(profile.basics.dateOfBirth);
-  const tint = TINTS[(profile.basics.firstName.charCodeAt(0) || 0) % 4]!;
-  const initial = (profile.basics.firstName[0] || "W").toUpperCase();
-  const [photoUrls, setPhotoUrls] = useState<string[]>([]);
+  const mutual = intro?.status === "mutual";
+  const name = profile.displayName;
+  const tint = TINTS[(profile.firstName.charCodeAt(0) || 0) % 4]!;
+  const initial = (profile.firstName[0] || "W").toUpperCase();
+  const photoUrls = useMemberPhotoUrls(profile.photos);
   const [reportOpen, setReportOpen] = useState(false);
   const [blockOpen, setBlockOpen] = useState(false);
   const [reason, setReason] = useState(REPORT_REASONS[0]!);
   const [note, setNote] = useState("");
 
-  useEffect(() => {
-    const revoked: string[] = [];
-    let cancelled = false;
-    (async () => {
-      if (!revealPhotos || !profile.photos.length) {
-        if (!cancelled) setPhotoUrls([]);
-        return;
-      }
-      const urls: string[] = [];
-      for (const ph of [...profile.photos].sort((a, b) => a.order - b.order)) {
-        if (ph.url.startsWith("idb:")) {
-          const obj = await getDocumentObjectUrl(ph.url);
-          if (obj) {
-            urls.push(obj);
-            revoked.push(obj);
-          }
-        } else if (ph.url) urls.push(ph.url);
-      }
-      if (!cancelled) setPhotoUrls(urls);
-    })();
-    return () => {
-      cancelled = true;
-      revoked.forEach((u) => URL.revokeObjectURL(u));
-    };
-  }, [profile.photos, revealPhotos]);
-
   const shared = viewer ? sharedValues(viewer, profile) : [];
   const fit = viewer ? preferencesFitBothWays(viewer, profile) : null;
-  const wa = whatsappForProfile(profile).replace(/\D/g, "");
-  const showIncome = mutual && profile.work.incomeBand && !profile.work.incomePrivate;
+  const whatsapp = !preview && mutual ? profile.whatsapp : undefined;
+  const wa = whatsapp?.replace(/\D/g, "") ?? "";
 
   return (
     <div className="mx-auto max-w-[920px]">
@@ -100,22 +68,12 @@ export function SoulmateProfileView({
         <div>
           <div
             className="relative flex aspect-[4/4.6] items-center justify-center overflow-hidden"
-            style={
-              revealPhotos && photoUrls[0]
-                ? undefined
-                : { background: tint[0], color: tint[1] }
-            }
+            style={photoUrls[0] ? undefined : { background: tint[0], color: tint[1] }}
           >
-            {profile.status === "live" || preview ? (
-              <span className="absolute top-0 left-0 z-[2] bg-white px-3 py-2 font-sans text-[10.5px] font-medium tracking-[0.18em] text-gold-deep uppercase">
-                ✓ Verified
-              </span>
-            ) : (
-              <span className="absolute top-0 left-0 z-[2] bg-white px-3 py-2 font-sans text-[10.5px] font-medium tracking-[0.18em] text-[#A39C8F] uppercase">
-                Verification pending
-              </span>
-            )}
-            {revealPhotos && photoUrls[0] ? (
+            <span className="absolute top-0 left-0 z-[2] bg-white px-3 py-2 font-sans text-[10.5px] font-medium tracking-[0.18em] text-gold-deep uppercase">
+              ✓ Verified
+            </span>
+            {photoUrls[0] ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={photoUrls[0]} alt="" className="absolute inset-0 size-full object-cover" />
             ) : (
@@ -135,7 +93,7 @@ export function SoulmateProfileView({
               </>
             )}
           </div>
-          {revealPhotos && photoUrls.length > 1 ? (
+          {photoUrls.length > 1 ? (
             <div className="mt-2 grid grid-cols-3 gap-2">
               {photoUrls.slice(1).map((src) => (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -151,40 +109,40 @@ export function SoulmateProfileView({
           </p>
           <h1 className="mt-2 font-serif text-[clamp(2.4rem,4vw,3.4rem)] leading-[1.05] text-ink">
             {name}
-            {age ? <span className="text-mute">, {age}</span> : null}
+            {profile.age ? <span className="text-mute">, {profile.age}</span> : null}
           </h1>
           <p className="mt-2 font-sans text-[11px] tracking-[0.2em] text-gold-deep uppercase">
-            {[profile.basics.city, profile.work.profession].filter(Boolean).join(" · ")}
+            {[profile.city, profile.profession].filter(Boolean).join(" · ")}
           </p>
 
           <dl className="mt-8 grid gap-3 border-t border-line pt-6 text-[16px] sm:grid-cols-2">
             <div>
               <dt className="text-mute">Height</dt>
-              <dd className="text-ink">{formatHeightCm(profile.basics.heightCm)}</dd>
+              <dd className="text-ink">{formatHeightCm(profile.heightCm)}</dd>
             </div>
             <div>
               <dt className="text-mute">Marital status</dt>
-              <dd className="text-ink">{profile.basics.maritalStatus}</dd>
+              <dd className="text-ink">{profile.maritalStatus}</dd>
             </div>
             <div>
               <dt className="text-mute">Education</dt>
               <dd className="text-ink">
-                {[profile.work.education, profile.work.fieldOfStudy].filter(Boolean).join(", ")}
+                {[profile.education, profile.fieldOfStudy].filter(Boolean).join(", ")}
               </dd>
             </div>
             <div>
               <dt className="text-mute">Profession</dt>
-              <dd className="text-ink">{profile.work.profession}</dd>
+              <dd className="text-ink">{profile.profession}</dd>
             </div>
-            {showIncome ? (
+            {profile.incomeBand ? (
               <div>
                 <dt className="text-mute">Income</dt>
-                <dd className="text-ink">{profile.work.incomeBand}</dd>
+                <dd className="text-ink">{profile.incomeBand}</dd>
               </div>
             ) : null}
             <div className="sm:col-span-2">
               <dt className="text-mute">Languages</dt>
-              <dd className="text-ink">{profile.basics.languages.join(", ")}</dd>
+              <dd className="text-ink">{profile.languages.join(", ")}</dd>
             </div>
           </dl>
 
@@ -206,7 +164,7 @@ export function SoulmateProfileView({
             <span className="border border-line bg-ivory px-3 py-1.5 font-sans text-[12.5px]">
               {profile.about.familyOutlook}
             </span>
-            {isFamilyLed(profile) ? (
+            {profile.familyLed ? (
               <span className="border border-line bg-ivory px-3 py-1.5 font-sans text-[12.5px]">
                 Family-led profile
               </span>
@@ -247,15 +205,15 @@ export function SoulmateProfileView({
             </div>
           ) : null}
 
-          {revealContact ? (
+          {whatsapp ? (
             <div className="mt-10 border border-ink p-5">
               <p className="font-sans text-[11.5px] font-medium tracking-[0.26em] text-gold-deep uppercase">
                 Contact
               </p>
               <p className="mt-2 font-serif text-[1.4rem] text-ink">
-                {isFamilyLed(profile) ? `${profile.creator.name} (family)` : name}
+                {profile.familyLed ? `${profile.firstName}’s family` : name}
               </p>
-              <p className="mt-1 text-[16px] text-mute">{whatsappForProfile(profile)}</p>
+              <p className="mt-1 text-[16px] text-mute">{whatsapp}</p>
               {wa ? (
                 <a
                   href={`https://wa.me/${wa}`}
@@ -282,7 +240,7 @@ export function SoulmateProfileView({
                 Edit
               </Link>
             </div>
-          ) : intro && intro.myResponse === "pending" && intro.introduction.status === "pending" ? (
+          ) : intro && intro.myResponse === "pending" && intro.status === "pending" ? (
             <div className="mt-10 flex flex-wrap gap-3">
               <button
                 type="button"
@@ -349,6 +307,7 @@ export function SoulmateProfileView({
               <textarea
                 className="mt-2 w-full border border-line bg-white px-3 py-3 font-sans text-[15px]"
                 rows={3}
+                maxLength={1000}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
               />

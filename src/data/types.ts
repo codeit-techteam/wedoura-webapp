@@ -1181,6 +1181,68 @@ export interface SoulmateBlock {
   createdAt: string;
 }
 
+/**
+ * What one member receives about another from the backend (SOUL-11). Built per
+ * viewer on the server; never the last name, date of birth, organisation,
+ * phone or identity document.
+ */
+export interface SoulmateMemberProfile {
+  id: string;
+  displayName: string;
+  firstName: string;
+  age: number | null;
+  gender: SoulmateGender;
+  heightCm: number;
+  maritalStatus: SoulmateMaritalStatus;
+  city: string;
+  community?: string;
+  languages: string[];
+  education: string;
+  fieldOfStudy: string;
+  profession: string;
+  /** Only after a mutual match, and only when not kept private. */
+  incomeBand?: string;
+  about: SoulmateProfile["about"];
+  preferences: SoulmateProfile["preferences"];
+  familyLed: boolean;
+  createdFor: SoulmateCreatedFor;
+  /** Approved photos the viewer may see (signed links). */
+  photos: { id: string; url: string; order: number }[];
+  /** True when there are photos the viewer can't see yet. */
+  photosHidden: boolean;
+  /** Only after a mutual match. */
+  whatsapp?: string;
+}
+
+export interface SoulmateMemberIntroduction {
+  id: string;
+  createdAt: string;
+  note?: string;
+  status: IntroductionStatus;
+  myResponse: IntroductionResponse;
+  /** The other side's "not for me" is never revealed. */
+  theirResponse: "pending" | "interested";
+  theirInterestAt?: string;
+  mutualAt?: string;
+  profile: SoulmateMemberProfile;
+}
+
+/** GET /soulmates/me/introductions */
+export interface SoulmateIntroductions {
+  thisWeek: SoulmateMemberIntroduction[];
+  interestedInMe: SoulmateMemberIntroduction[];
+  mutual: SoulmateMemberIntroduction[];
+  weeklyLimit: number;
+  latestIntroductionAt?: string;
+  latestInterestAt?: string;
+}
+
+export interface SoulmateBlockedMember {
+  profileId: string;
+  displayName: string;
+  blockedAt: string;
+}
+
 /* ------------------------------------------------------------- partners */
 
 /** Where a partner band can appear; only the homepage for now. */

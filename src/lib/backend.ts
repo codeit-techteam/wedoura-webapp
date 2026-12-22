@@ -170,10 +170,11 @@ export async function backendSessionGet<T>(
 export async function backendSessionRequest<T>(
   path: string,
   options: {
-    method: "GET" | "POST" | "PATCH" | "DELETE";
+    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
     session: string;
     payload?: unknown;
     query?: Record<string, string | number | boolean | undefined | null>;
+    forwardedFor?: string | null;
     timeoutMs?: number;
   },
 ): Promise<{ status: number; body: ApiSuccess<T> | ApiErrorBody }> {
@@ -182,6 +183,7 @@ export async function backendSessionRequest<T>(
     session: options.session,
     payload: options.payload,
     query: options.query,
+    forwardedFor: options.forwardedFor,
     timeoutMs: options.timeoutMs ?? 20_000,
   });
 }
@@ -189,7 +191,7 @@ export async function backendSessionRequest<T>(
 async function backendJson<T>(
   path: string,
   options: {
-    method: "GET" | "POST" | "PATCH" | "DELETE";
+    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
     payload?: unknown;
     query?: Record<string, string | number | boolean | undefined | null>;
     forwardedFor?: string | null;
@@ -207,7 +209,8 @@ async function backendJson<T>(
       url.searchParams.set(key, String(value));
     }
   }
-  const hasBody = options.method === "POST" || options.method === "PATCH";
+  const hasBody =
+    options.method === "POST" || options.method === "PUT" || options.method === "PATCH";
   const headers = apiHeaders(
     hasBody ? { "Content-Type": "application/json" } : undefined,
   );

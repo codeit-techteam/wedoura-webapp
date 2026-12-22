@@ -8,7 +8,6 @@ import { Container } from "@/components/ui/Container";
 import { Label } from "@/components/ui/Label";
 import {
   deleteMySoulmateProfile,
-  publicDisplayName,
   setMySoulmateVisibility,
   unblockSoulmateProfile,
   updateMySoulmateSettings,
@@ -76,9 +75,9 @@ function Settings() {
                   checked={profile.photoVisibility === value}
                   onChange={async () => {
                     setBusy(true);
-                    await updateMySoulmateSettings({ photoVisibility: value });
+                    const result = await updateMySoulmateSettings({ photoVisibility: value });
                     setBusy(false);
-                    setMessage("Photo visibility saved.");
+                    setMessage(result.ok ? "Photo visibility saved." : result.error);
                   }}
                 />
                 <b className="font-serif text-[1.35rem] font-normal text-ink">{title}</b>
@@ -103,9 +102,9 @@ function Settings() {
               disabled={busy}
               onChange={async (e) => {
                 setBusy(true);
-                await updateMySoulmateSettings({ incomePrivate: e.target.checked });
+                const result = await updateMySoulmateSettings({ incomePrivate: e.target.checked });
                 setBusy(false);
-                setMessage("Income privacy saved.");
+                setMessage(result.ok ? "Income privacy saved." : result.error);
               }}
             />
           </label>
@@ -125,9 +124,9 @@ function Settings() {
               disabled={busy}
               onChange={async (e) => {
                 setBusy(true);
-                await updateMySoulmateSettings({ familyCanJoin: e.target.checked });
+                const result = await updateMySoulmateSettings({ familyCanJoin: e.target.checked });
                 setBusy(false);
-                setMessage("Family setting saved.");
+                setMessage(result.ok ? "Family setting saved." : result.error);
               }}
             />
           </label>
@@ -178,20 +177,18 @@ function Settings() {
             <p className="mt-4 text-body text-mute">You have not blocked anyone.</p>
           ) : (
             <ul className="mt-4 divide-y divide-line border-t border-line">
-              {blocks.map(({ profile: blocked }) => (
-                <li key={blocked.id} className="flex items-center justify-between gap-4 py-4">
-                  <span className="font-serif text-[1.25rem] text-ink">
-                    {publicDisplayName(blocked)}
-                  </span>
+              {blocks.map((blocked) => (
+                <li key={blocked.profileId} className="flex items-center justify-between gap-4 py-4">
+                  <span className="font-serif text-[1.25rem] text-ink">{blocked.displayName}</span>
                   <button
                     type="button"
                     disabled={busy}
                     className="border-b border-gold pb-0.5 font-sans text-[11.5px] font-medium tracking-[0.2em] uppercase"
                     onClick={async () => {
                       setBusy(true);
-                      await unblockSoulmateProfile(blocked.id);
+                      const result = await unblockSoulmateProfile(blocked.profileId);
                       setBusy(false);
-                      setMessage("Unblocked.");
+                      setMessage(result.ok ? "Unblocked." : result.error);
                     }}
                   >
                     Unblock

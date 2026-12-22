@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import {
   IdentityDocumentFields,
   type IdentityDraft,
@@ -11,25 +12,29 @@ import type {
   SoulmateCreatedFor,
   SoulmateGender,
   SoulmateMaritalStatus,
-  SoulmatePhoto,
   SoulmatePhotoVisibility,
   SoulmateProfile,
 } from "@/data/types";
 import {
+  coupleGoogleRemote,
   coupleLogin,
   coupleLoginWithGoogle,
+  coupleSignInRemote,
+  coupleSignUpRemote,
   useCoupleAccount,
   useCoupleHydrated,
+  type CoupleAuthResult,
 } from "@/lib/couple-auth";
 import { getDocumentObjectUrl } from "@/lib/document-store";
 import { idTypeNeedsBack } from "@/lib/identity-document";
+import { mergeSavedIntoAccount } from "@/lib/saved";
 import {
   ageFromDob,
-  buildSoulmateDocument,
   getMySoulmateProfile,
   saveMySoulmateProfile,
   submitMySoulmateProfile,
   uploadSoulmatePhoto,
+  type SoulmatePhotoDraft,
 } from "@/lib/soulmates-api";
 import {
   CITIES,
@@ -55,7 +60,10 @@ import {
 } from "./soulmates-create-constants";
 import "@/styles/soulmates-create.css";
 
-type PhotoDraft = SoulmatePhoto & { previewUrl?: string };
+type PhotoDraft = SoulmatePhotoDraft & { previewUrl?: string };
+
+/** D-19: new accounts need 8 or more characters. */
+const MIN_PASSWORD = 8;
 
 type FormState = {
   createdFor: SoulmateCreatedFor | "";
@@ -203,7 +211,7 @@ function profileToForm(p: SoulmateProfile): FormState {
 
 function firstUnfinishedStep(f: FormState, signedIn: boolean): number {
   if (!f.createdFor || !f.consent) return 0;
-  if (!signedIn && (!f.accountEmail || f.accountPassword.length < 6)) return 0;
+  if (!signedIn && (!f.accountEmail || f.accountPassword.length < MIN_PASSWORD)) return 0;
   if (f.createdFor !== "myself" && (!f.creatorName.trim() || f.creatorWhatsapp.replace(/\D/g, "").length < 8))
     return 0;
   if (!f.firstName.trim() || !f.lastName.trim() || !f.gender || !f.city || !f.languages.length) return 1;
@@ -231,7 +239,13 @@ function toggleIn(list: string[], value: string): string[] {
   return list.includes(value) ? list.filter((x) => x !== value) : [...list, value];
 }
 
-export function SoulmatesCreateForm() {
+export function SoulmatesCreateForm({
+  remote,
+  googleClientId = null,
+}: {
+  remote: boolean;
+  googleClientId?: string | null;
+}) {
   const router = useRouter();
   const hydrated = useCoupleHydrated();
   const account = useCoupleAccount();
@@ -341,8 +355,8 @@ export function SoulmatesCreateForm() {
       if (!signedIn) {
         if (!/^\S+@\S+\.\S+$/.test(form.accountEmail.trim())) {
           next.account = "Please add an email and password, or continue with Google.";
-        } else if (form.accountPassword.length < 6) {
-          next.account = "Password needs at least 6 characters.";
+        } else if (!form.accountPassword) {
+          next.account = "Please add a password.";
         }
       }
       if (!form.consent) next.consent = "Please confirm before continuing.";
@@ -393,14 +407,45 @@ export function SoulmatesCreateForm() {
     return Object.keys(next).length === 0;
   }
 
+  /** Live site: sign in, or create the account when the email has none yet (8+ characters). */
+  async function remoteAccount(email: string, password: string): Promise<CoupleAuthResult> {
+    const signIn = await coupleSignInRemote(email, password, true);
+    if (signIn.ok || signIn.code !== "no_account") return signIn;
+    if (password.length < MIN_PASSWORD) {
+      return {
+        ok: false,
+        error: `No account for this email yet. Use a password of ${MIN_PASSWORD} or more characters to create one.`,
+      };
+    }
+    return coupleSignUpRemote(email, password, true);
+  }
+
   async function ensureAccount(): Promise<boolean> {
     if (signedIn) return true;
-    const result = await coupleLogin(form.accountEmail.trim(), form.accountPassword);
+    const email = form.accountEmail.trim();
+    const result = remote
+      ? await remoteAccount(email, form.accountPassword)
+      : await coupleLogin(email, form.accountPassword);
     if (!result.ok) {
       setErrors((e) => ({ ...e, account: result.error }));
       return false;
     }
+    if (remote) await mergeSavedIntoAccount();
     return true;
+  }
+
+  async function onGoogle(credential: string | null) {
+    setErrors((e) => ({ ...e, account: "" }));
+    const result = remote
+      ? credential
+        ? await coupleGoogleRemote(credential, true)
+        : ({ ok: false, error: "Google sign-in did not work. Please try again." } as const)
+      : await coupleLoginWithGoogle();
+    if (!result.ok) {
+      setErrors((e) => ({ ...e, account: result.error }));
+      return;
+    }
+    if (remote) await mergeSavedIntoAccount();
   }
 
   async function persist(asSubmit = false): Promise<boolean> {
@@ -408,33 +453,15 @@ export function SoulmatesCreateForm() {
     try {
       if (!(await ensureAccount())) return false;
 
-      let photos = form.photos;
-      const needsUpload = photos.some((p) => p.previewUrl && !p.url.startsWith("idb:"));
-      if (needsUpload) {
-        const nextPhotos: PhotoDraft[] = [];
-        for (let i = 0; i < photos.length; i++) {
-          const p = photos[i]!;
-          if (p.url.startsWith("idb:")) {
-            nextPhotos.push({ ...p, order: i, previewUrl: undefined });
-            continue;
-          }
-          // Recreate File from object URL is not possible; keep data already idb or skip
-          nextPhotos.push({ ...p, order: i });
-        }
-        photos = nextPhotos;
-      }
-
-      let identityDocument = undefined as SoulmateProfile["identityDocument"];
-      if (form.identity.front && form.identity.consentAt) {
-        const pid = profileIdRef.current || "pending";
-        identityDocument = await buildSoulmateDocument({
-          profileId: pid,
-          type: form.identity.type,
-          front: form.identity.front,
-          back: form.identity.back,
-          consentAt: form.identity.consentAt,
-        });
-      }
+      const identityUpload =
+        form.identity.front && form.identity.consent && form.identity.consentAt
+          ? {
+              type: form.identity.type,
+              front: form.identity.front,
+              back: form.identity.back,
+              consentAt: form.identity.consentAt,
+            }
+          : undefined;
 
       const createdFor = (form.createdFor || "myself") as SoulmateCreatedFor;
       const result = await saveMySoulmateProfile({
@@ -477,24 +504,30 @@ export function SoulmatesCreateForm() {
           values: form.values,
           note: form.wish.trim() || undefined,
         },
-        photos: photos.map((p, i) => ({
+        photos: form.photos.map((p, i) => ({
           id: p.id,
           url: p.url,
           order: i,
           status: p.status || "pending",
+          ...(p.file ? { file: p.file } : {}),
         })),
         photoVisibility: form.photoVisibility,
         phone: form.phone,
-        identityDocument,
+        identityUpload,
       });
       if (!result.ok) {
         setErrors((e) => ({ ...e, save: result.error }));
         return false;
       }
       profileIdRef.current = result.value.id;
-      if (identityDocument) setHadDocument(true);
+      setHadDocument(Boolean(result.value.identityDocument));
+      setForm((prev) => ({
+        ...prev,
+        photos: result.value.photos.map((p) => ({ ...p })),
+        ...(identityUpload ? { identity: EMPTY_IDENTITY } : {}),
+      }));
       if (asSubmit) {
-        const sub = await submitMySoulmateProfile();
+        const sub = await submitMySoulmateProfile({ terms: form.terms });
         if (!sub.ok) {
           setErrors((e) => ({ ...e, save: sub.error }));
           return false;
@@ -514,23 +547,14 @@ export function SoulmatesCreateForm() {
     if (room <= 0) return;
     const slice = list.slice(0, room);
     const added: PhotoDraft[] = [];
+    let problem = "";
     for (let i = 0; i < slice.length; i++) {
       const file = slice[i]!;
-      try {
-        const uploaded = await uploadSoulmatePhoto(file, form.photos.length + i);
-        const previewUrl = URL.createObjectURL(file);
-        added.push({ ...uploaded, previewUrl });
-      } catch {
-        const previewUrl = URL.createObjectURL(file);
-        added.push({
-          id: `local-${Date.now()}-${i}`,
-          url: previewUrl,
-          order: form.photos.length + i,
-          status: "pending",
-          previewUrl,
-        });
-      }
+      const uploaded = await uploadSoulmatePhoto(file, form.photos.length + added.length);
+      if (uploaded.ok) added.push({ ...uploaded.value, previewUrl: URL.createObjectURL(file) });
+      else problem = uploaded.error;
     }
+    setErrors((e) => ({ ...e, photos: problem }));
     patch({ photos: [...form.photos, ...added] });
   }
 
@@ -551,7 +575,7 @@ export function SoulmatesCreateForm() {
       if (!(await ensureAccount())) return;
     }
     if (step < STEPS - 1) {
-      await persist(false);
+      if (!(await persist(false))) return;
       setStep(step + 1);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } else {
@@ -571,7 +595,7 @@ export function SoulmatesCreateForm() {
       router.push("/login?next=/soulmates/create");
       return;
     }
-    await persist(false);
+    if (!(await persist(false))) return;
     router.push("/soulmates/me");
   }
 
@@ -767,17 +791,26 @@ export function SoulmatesCreateForm() {
                           />
                         </label>
                       </div>
-                      <button
-                        className="ghost"
-                        type="button"
-                        style={{ marginTop: 16 }}
-                        onClick={async () => {
-                          const result = await coupleLoginWithGoogle();
-                          if (!result.ok) setErrors((e) => ({ ...e, account: result.error }));
-                        }}
-                      >
-                        Continue with Google
-                      </button>
+                      {remote ? (
+                        googleClientId ? (
+                          <div style={{ marginTop: 16 }}>
+                            <GoogleSignInButton
+                              clientId={googleClientId}
+                              disabled={busy}
+                              onCredential={(credential) => void onGoogle(credential)}
+                            />
+                          </div>
+                        ) : null
+                      ) : (
+                        <button
+                          className="ghost"
+                          type="button"
+                          style={{ marginTop: 16 }}
+                          onClick={() => void onGoogle(null)}
+                        >
+                          Continue with Google
+                        </button>
+                      )}
                       <span className="err">{errors.account ?? ""}</span>
                     </>
                   ) : (
@@ -1322,7 +1355,7 @@ export function SoulmatesCreateForm() {
                       <circle cx="12" cy="13" r="3.5" />
                     </svg>
                     <b>Add photos</b>
-                    <small>Drag them here, or tap to choose · JPG or PNG</small>
+                    <small>Drag them here, or tap to choose · JPG, PNG or WebP</small>
                     <input
                       id="sm-ph"
                       type="file"
@@ -1335,6 +1368,7 @@ export function SoulmatesCreateForm() {
                       }}
                     />
                   </label>
+                  <span className="err">{errors.photos ?? ""}</span>
                   <div className="thumbs">
                     {form.photos.map((p, i) => (
                       <div
@@ -1503,11 +1537,16 @@ export function SoulmatesCreateForm() {
                     policy.
                   </span>
                 </label>
-                <span className="err">{errors.terms ?? errors.save ?? ""}</span>
+                <span className="err">{errors.terms ?? ""}</span>
               </>
             ) : null}
           </section>
 
+          {errors.save ? (
+            <p className="err" role="alert">
+              {errors.save}
+            </p>
+          ) : null}
           <div className="nav">
             <button
               className="prev"

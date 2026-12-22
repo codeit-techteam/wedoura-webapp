@@ -20,18 +20,15 @@ import {
 } from "@/components/soulmates/soulmates-create-constants";
 import { Container } from "@/components/ui/Container";
 import { Label } from "@/components/ui/Label";
-import type {
-  SoulmateGender,
-  SoulmateMaritalStatus,
-  SoulmatePhoto,
-  SoulmateProfile,
-} from "@/data/types";
+import type { SoulmateGender, SoulmateMaritalStatus, SoulmateProfile } from "@/data/types";
 import {
-  buildSoulmateDocument,
   editRequiresReview,
+  isVerifiedStatus,
   updateMySoulmateProfile,
   uploadSoulmatePhoto,
   useMySoulmateProfile,
+  type SoulmatePhotoDraft,
+  type SoulmateProfileInput,
 } from "@/lib/soulmates-api";
 
 const HEIGHTS = heightOptions();
@@ -111,7 +108,7 @@ function EditFormInner({ profile }: { profile: SoulmateProfile }) {
   const [locations, setLocations] = useState<string[]>(profile.preferences.locations);
   const [values, setValues] = useState<string[]>(profile.preferences.values);
   const [wish, setWish] = useState(profile.preferences.note ?? "");
-  const [photos, setPhotos] = useState<SoulmatePhoto[]>(profile.photos);
+  const [photos, setPhotos] = useState<SoulmatePhotoDraft[]>(profile.photos);
   const [photoVisibility, setPhotoVisibility] = useState<"mutual" | "verified">(
     profile.photoVisibility,
   );
@@ -121,7 +118,7 @@ function EditFormInner({ profile }: { profile: SoulmateProfile }) {
   const [message, setMessage] = useState("");
   const [confirmReview, setConfirmReview] = useState(false);
 
-  const draftInput = useMemo(() => {
+  const draftInput = useMemo((): SoulmateProfileInput => {
     return {
       createdFor: profile.createdFor,
       creator: profile.creator,
@@ -161,7 +158,6 @@ function EditFormInner({ profile }: { profile: SoulmateProfile }) {
       photos,
       photoVisibility,
       phone,
-      identityDocument: profile.identityDocument,
     };
   }, [
     profile,
@@ -197,34 +193,33 @@ function EditFormInner({ profile }: { profile: SoulmateProfile }) {
   async function save(forceReview: boolean) {
     setBusy(true);
     setMessage("");
-    let identityDocument = draftInput.identityDocument;
-    if (identity.front && identity.consentAt) {
-      identityDocument = await buildSoulmateDocument({
-        profileId: profile.id,
-        type: identity.type,
-        front: identity.front,
-        back: identity.back,
-        consentAt: identity.consentAt,
-      });
+    if (identity.front && (!identity.consent || !identity.consentAt)) {
+      setBusy(false);
+      setMessage("Please agree so we can use this document to verify identity.");
+      return;
     }
-    const input = { ...draftInput, identityDocument };
-    const needsReview =
-      forceReview ||
-      editRequiresReview(profile, {
-        basics: input.basics,
-        photos: input.photos,
-        identityDocument: input.identityDocument,
-      }) ||
-      Boolean(identity.front);
-    const wasLive =
-      profile.status === "live" || profile.status === "paused" || profile.status === "hidden";
+    const input: SoulmateProfileInput = {
+      ...draftInput,
+      ...(identity.front && identity.consentAt
+        ? {
+            identityUpload: {
+              type: identity.type,
+              front: identity.front,
+              back: identity.back,
+              consentAt: identity.consentAt,
+            },
+          }
+        : {}),
+    };
+    const needsReview = forceReview || editRequiresReview(profile, input);
+    const wasLive = isVerifiedStatus(profile.status);
     if (needsReview && wasLive && !forceReview) {
       setBusy(false);
       setConfirmReview(true);
       return;
     }
     const result = await updateMySoulmateProfile(input, {
-      sendToReview: needsReview && (wasLive || profile.status === "changes_requested"),
+      sendToReview: profile.status === "changes_requested" || (needsReview && wasLive),
     });
     setBusy(false);
     setConfirmReview(false);
@@ -505,9 +500,11 @@ function EditFormInner({ profile }: { profile: SoulmateProfile }) {
                 const files = Array.from(e.target.files ?? []);
                 e.target.value = "";
                 const room = 6 - photos.length;
-                const next: SoulmatePhoto[] = [];
+                const next: SoulmatePhotoDraft[] = [];
                 for (let i = 0; i < Math.min(files.length, room); i++) {
-                  next.push(await uploadSoulmatePhoto(files[i]!, photos.length + i));
+                  const result = await uploadSoulmatePhoto(files[i]!, photos.length + i);
+                  if (result.ok) next.push(result.value);
+                  else setMessage(result.error);
                 }
                 setPhotos([...photos, ...next]);
               }}
@@ -516,6 +513,10 @@ function EditFormInner({ profile }: { profile: SoulmateProfile }) {
           <div className="mt-4 grid grid-cols-3 gap-2 md:grid-cols-6">
             {photos.map((p, i) => (
               <div key={p.id} className="relative aspect-[4/5] bg-sand">
+                {p.url && !p.url.startsWith("idb:") ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={p.url} alt={`Photo ${i + 1}`} className="absolute inset-0 size-full object-cover" />
+                ) : null}
                 <button
                   type="button"
                   className="absolute top-1 right-1 z-[1] size-8 rounded-full bg-ink/70 text-white"

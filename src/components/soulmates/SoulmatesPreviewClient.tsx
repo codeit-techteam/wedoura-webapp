@@ -1,15 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { useMemo } from "react";
 import { SoulmatesAuthGate } from "@/components/soulmates/SoulmatesAuthGate";
 import { SoulmateProfileView } from "@/components/soulmates/SoulmateProfileView";
 import { Container } from "@/components/ui/Container";
-import { useMySoulmateProfile } from "@/lib/soulmates-api";
+import { ownPreviewProfile, useMySoulmateProfile } from "@/lib/soulmates-api";
 
 function Preview() {
   const profile = useMySoulmateProfile();
+  const asMember = useMemo(() => (profile ? ownPreviewProfile(profile) : null), [profile]);
 
-  if (!profile) {
+  if (!asMember) {
     return (
       <main className="bg-ivory pb-section-sm">
         <Container className="pt-12">
@@ -32,7 +34,7 @@ function Preview() {
           ← Soulmates
         </Link>
         <div className="mt-8">
-          <SoulmateProfileView profile={profile} preview />
+          <SoulmateProfileView profile={asMember} preview />
         </div>
       </Container>
     </main>

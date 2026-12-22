@@ -11,7 +11,6 @@ import { coupleLogout, useCoupleAccount } from "@/lib/couple-auth";
 import { SITE_EMAIL } from "@/lib/site-config";
 import {
   ensureSoulmatesDemoSeed,
-  markSoulmatesSeen,
   publicDisplayName,
   respondToIntroduction,
   setMySoulmateVisibility,
@@ -154,11 +153,10 @@ function MeHome() {
   const [toast, setToast] = useState<{ message: string; introId?: string } | null>(null);
 
   useEffect(() => {
-    if (account.email === SOULMATES_DEMO_EMAIL) {
+    if (!account.remote && account.email === SOULMATES_DEMO_EMAIL) {
       void ensureSoulmatesDemoSeed();
     }
-    markSoulmatesSeen();
-  }, [account.email]);
+  }, [account.email, account.remote]);
 
   async function respond(introId: string, response: "interested" | "not_for_me") {
     setBusy(true);
@@ -271,11 +269,11 @@ function MeHome() {
                 <div className="mt-8 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
                   {thisWeek.map((view) => (
                     <IntroductionCard
-                      key={view.introduction.id}
+                      key={view.id}
                       view={view}
                       busy={busy}
-                      onInterested={() => void respond(view.introduction.id, "interested")}
-                      onNotForMe={() => void respond(view.introduction.id, "not_for_me")}
+                      onInterested={() => void respond(view.id, "interested")}
+                      onNotForMe={() => void respond(view.id, "not_for_me")}
                     />
                   ))}
                 </div>
@@ -289,12 +287,12 @@ function MeHome() {
                 <div className="mt-8 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
                   {interested.map((view) => (
                     <IntroductionCard
-                      key={view.introduction.id}
+                      key={view.id}
                       view={view}
                       badge="Waiting on you"
                       busy={busy}
-                      onInterested={() => void respond(view.introduction.id, "interested")}
-                      onNotForMe={() => void respond(view.introduction.id, "not_for_me")}
+                      onInterested={() => void respond(view.id, "interested")}
+                      onNotForMe={() => void respond(view.id, "not_for_me")}
                     />
                   ))}
                 </div>
@@ -311,7 +309,7 @@ function MeHome() {
               ) : (
                 <div className="mt-8 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
                   {mutual.map((view) => (
-                    <IntroductionCard key={view.introduction.id} view={view} />
+                    <IntroductionCard key={view.id} view={view} />
                   ))}
                 </div>
               )}

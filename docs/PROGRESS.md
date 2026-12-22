@@ -37,6 +37,27 @@ Update this file at the end of every session. Build order follows `docs/referenc
 
 ## Session log
 
+### 2026-12-22 · Soulmates, part 3: member pages on the API
+
+- **API mode.** When a couple is signed in through the API, every Soulmates member call goes to `/api/soulmates/*` (new route: forwards GET/POST/PUT/PATCH/DELETE to `/v1/soulmates/*` with the session cookie). `src/lib/soulmates-api.ts` keeps its function names and holds the member's profile, introductions and blocks in memory. `SoulmatesAuthGate` waits for the first load and shows "Try again" if it fails. Local mode still uses the browser mock, and the demo login `soulmates@gmail.com` / `123456` still works there.
+- **Member-safe views.** Introductions and other members' profiles are now `SoulmateMemberIntroduction` / `SoulmateMemberProfile` in both modes (the mock builds them with the server's rules). `IntroductionCard`, `SoulmateProfileView`, the profile page and the settings blocks list no longer see anyone else's last name, date of birth, organisation, phone or document. WhatsApp is shown only after a mutual match and is the creator's number, never the team-only phone. Photos appear only when the server sends them. The own preview uses `ownPreviewProfile`.
+- **Uploads.** New photos are checked in the browser (JPG/PNG/WebP, 15 MB, 800 px). On the live site they stay in the form until the profile is saved; the save then removes deleted photos, uploads new ones (signed upload, then `POST me/photos`), sets the order, and uploads a new ID (`/api/uploads/identity` tokens, then `POST me/identity-document`). So a verified profile goes back to review only after the member confirms on the edit page. A retried save never uploads the same photo twice. The create form no longer moves to the next step when a save fails, and shows the error above the buttons.
+- **Edit page.** Photo tiles show the photo. Saving a "changes requested" profile sends it back to the team. On the live site the server keeps the terms agreed the first time, so there is no need to tick them again.
+- **Accounts.** New accounts need 8 or more characters (D-19); local demo logins keep `123456`. The create form's account step signs in, or creates the account when the email has none. "Continue with Google" there is the real Google button on the live site (shown when the Google client id is configured).
+- **robots.txt** disallows `/soulmates/me`, `/soulmates/profile/` and `/soulmates/create`.
+- `docs/api-contract.md` Soulmates section updated (website function table; submit accepts earlier terms).
+- Lint, typecheck, `npm run test` (98) and build pass.
+
+Next up: Soulmates part 4 (admin pages, dashboard and badges on the API), then RW-07.
+
+### 2026-12-22 · Soulmates backend, part 1 (member side)
+
+- The API now has the Soulmates member endpoints (`/v1/soulmates/*`); see `docs/api-contract.md`, Soulmates section. The website still uses the browser mock until part 3.
+- New types for what the backend sends about another member: `SoulmateMemberProfile`, `SoulmateMemberIntroduction`, `SoulmateIntroductions`, `SoulmateBlockedMember`. The member pages will move to them in part 3, so other members' private fields never reach the browser.
+- Typecheck and lint pass.
+
+Next up: Soulmates part 2 (admin endpoints), part 3 (website member pages on the API), part 4 (admin pages on the API).
+
 ### 2026-12-22 · Honeymoon booking and plan forms reach the backend; honeymoon sitemap dates (HNY-10–12)
 
 - Stay and package "Request to book" now send the booking as structured fields (`booking: InquiryBooking` on the enquiry: dates, guests, room, moments, special requests) as well as in the message. Special requests are capped at 1,000 characters. New type `InquiryBooking`; `Inquiry.booking?` and `PlanningRequest.moments?` added (admin `shared.ts` matches).
