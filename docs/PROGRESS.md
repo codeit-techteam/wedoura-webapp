@@ -37,6 +37,12 @@ Update this file at the end of every session. Build order follows `docs/referenc
 
 ## Session log
 
+### 2026-12-23 · Homepage cards match the client reference size
+
+- Category tiles, popular vendor cards and the Wedding vendors / Soulmates / Honeymoon cards now use the homepage reference frame: side padding `clamp(1.25rem, 5vw, 5.5rem)` and no 1440px cap, so the photos grow with the screen. Journey photos use the reference `3/4.2` ratio. Category counts from the reference stay off.
+- Checked locally at a wide desktop width and at 390px. The Photographers tab still filters the vendor row.
+- Lint, typecheck, `npm run test` (101) and build pass.
+
 ### 2026-12-23 · Keep the five published vendors
 
 - Live `/vendors` still lists WedmeStudio, Shradha Luthra, Vivek Krishnan, Wedding Bells Photography and WedStudio. No listing was unpublished. Altix Codeit stays off the site.

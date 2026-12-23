@@ -71,26 +71,26 @@ export function HomeVendors({ vendors, tabs }: Props) {
             ))}
           </nav>
         )}
+      </div>
 
-        <ul className="grid grid-cols-1 gap-x-[clamp(1rem,1.8vw,1.75rem)] gap-y-[clamp(3rem,6vw,6.25rem)] sm:grid-cols-2 lg:grid-cols-3">
-          {shown.map((vendor) => (
-            <li key={vendor.slug}>
-              <VendorTile
-                vendor={vendor}
-                sizes="(min-width: 90rem) 30rem, (min-width: 64rem) 33vw, (min-width: 40rem) 50vw, 100vw"
-              />
-            </li>
-          ))}
-        </ul>
+      <ul className="grid grid-cols-1 gap-x-[clamp(1rem,1.8vw,1.75rem)] gap-y-[clamp(4rem,6vw,6.25rem)] px-[clamp(1.25rem,5vw,5.5rem)] sm:grid-cols-2 lg:grid-cols-3">
+        {shown.map((vendor) => (
+          <li key={vendor.slug}>
+            <VendorTile
+              vendor={vendor}
+              sizes="(min-width: 64rem) 33vw, (min-width: 40rem) 50vw, 100vw"
+            />
+          </li>
+        ))}
+      </ul>
 
-        <div className="mt-14 flex justify-center md:mt-16">
-          <Link
-            href="/vendors"
-            className="tap inline-flex min-h-12 items-center justify-center bg-ink px-9 font-sans text-button font-medium tracking-button text-ivory uppercase transition-chrome hover:bg-gold-deep"
-          >
-            See all vendors
-          </Link>
-        </div>
+      <div className="mt-14 flex justify-center md:mt-16">
+        <Link
+          href="/vendors"
+          className="tap inline-flex min-h-12 items-center justify-center bg-ink px-9 font-sans text-button font-medium tracking-button text-ivory uppercase transition-chrome hover:bg-gold-deep"
+        >
+          See all vendors
+        </Link>
       </div>
     </section>
   );

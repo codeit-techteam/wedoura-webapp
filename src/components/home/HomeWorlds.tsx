@@ -38,11 +38,11 @@ export function HomeWorlds() {
           Your whole <em>journey</em>, in one place
         </h2>
       </div>
-      <ul className="mx-auto grid max-w-[90rem] gap-8 px-[clamp(1.25rem,5vw,5.5rem)] md:grid-cols-3 md:gap-[clamp(1rem,1.8vw,1.75rem)]">
+      <ul className="grid gap-8 px-[clamp(1.25rem,5vw,5.5rem)] md:grid-cols-3 md:gap-[clamp(1rem,1.8vw,1.75rem)]">
         {WORLDS.map((world) => (
           <li key={world.href}>
             <Link href={world.href} className="group block">
-              <div className="relative aspect-[3/4] overflow-hidden bg-sand">
+              <div className="relative aspect-[3/4.2] overflow-hidden bg-sand">
                 <Image
                   src={`/ref/home/${world.img}`}
                   alt=""
