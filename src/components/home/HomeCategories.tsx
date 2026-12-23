@@ -27,7 +27,7 @@ export function HomeCategories() {
           Choose what you need. Every vendor is hand-picked, with prices shown up front.
         </p>
       </div>
-      <ul className="mx-auto grid max-w-[90rem] grid-cols-1 gap-x-[clamp(1rem,1.8vw,1.75rem)] gap-y-[clamp(3.75rem,6vw,6rem)] px-[clamp(1.25rem,5vw,5.5rem)] sm:grid-cols-2 lg:grid-cols-4">
+      <ul className="grid grid-cols-1 gap-x-[clamp(1rem,1.8vw,1.75rem)] gap-y-[clamp(3.75rem,6vw,6rem)] px-[clamp(1.25rem,5vw,5.5rem)] sm:grid-cols-2 lg:grid-cols-4">
         {TILES.map((tile) => (
           <li key={tile.slug}>
             <Link href={`/vendors?category=${tile.slug}`} className="group block">
