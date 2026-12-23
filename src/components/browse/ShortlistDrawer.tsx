@@ -13,7 +13,7 @@ interface Props {
 
 async function fetchSummaries(slugs: string[]): Promise<VendorSummary[]> {
   if (!slugs.length) return [];
-  const res = await fetch(`/api/vendors/by-slugs?slugs=${slugs.join(",")}`);
+  const res = await fetch(`/api/vendors/by-slugs?slugs=${encodeURIComponent(slugs.join(","))}`);
   if (!res.ok) return [];
   const data = (await res.json()) as { vendors: VendorSummary[] };
   return data.vendors ?? [];
@@ -72,7 +72,9 @@ export function ShortlistDrawer({ onEnquireAll }: Props) {
               </button>
             </div>
             <div className="dwb">
-              {summaries.length === 0 ? (
+              {n === 0 ? (
+                <p className="slempty">Your shortlist is empty.</p>
+              ) : summaries.length === 0 ? (
                 <p className="slempty">Loading your shortlist…</p>
               ) : (
                 summaries.map((v) => {

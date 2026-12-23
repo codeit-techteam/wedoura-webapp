@@ -98,6 +98,7 @@ export function VendorProfile({ vendor, similar, categoryFields }: Props) {
   ].filter((f): f is { value: string; label: string } => f !== undefined);
 
   const alsoServes = vendor.citiesServed.filter((slug) => slug !== vendor.baseCity).map(cityLabel);
+  const agency = vendor.travel?.kind === "agency" ? vendor.travel : undefined;
   const chips = [...new Set([...vendor.services, ...vendor.styles])];
   const validTestimonials = (vendor.testimonials ?? []).filter(
     (t) => Boolean(t?.quote?.trim()),
@@ -330,6 +331,14 @@ export function VendorProfile({ vendor, similar, categoryFields }: Props) {
               {alsoServes.length > 0 && (
                 <p className="mt-6 text-small text-mute">Also serves {alsoServes.join(", ")}.</p>
               )}
+              {agency && agency.destinations.length > 0 && (
+                <p className="mt-6 text-small text-mute">
+                  Plans honeymoons to {agency.destinations.join(", ")}.
+                </p>
+              )}
+              {agency?.registrations?.length ? (
+                <p className="mt-2 text-small text-mute">Registered with {agency.registrations.join(", ")}.</p>
+              ) : null}
             </div>
           </div>
         </section>

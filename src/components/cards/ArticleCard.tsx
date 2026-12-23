@@ -2,8 +2,7 @@ import Link from "next/link";
 import { Photo } from "@/components/media/Photo";
 import { ImageReveal } from "@/components/motion/ImageReveal";
 import type { BlogPost } from "@/data/types";
-
-const monthYear = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" });
+import { formatArticleDate } from "@/lib/format";
 
 type Props = {
   post: BlogPost;
@@ -33,7 +32,10 @@ export function ArticleCard({
         </div>
       </ImageReveal>
       <p className="mt-4 text-small text-mute">
-        {monthYear.format(new Date(post.date))} · {post.category}
+        {formatArticleDate(post.date, "month")
+          ? `${formatArticleDate(post.date, "month")} · `
+          : ""}
+        {post.category}
         {showExcerpt ? ` · ${post.readMinutes} min read` : ""}
       </p>
       <h3 className="mt-1 font-serif text-h3 leading-snug transition-colors duration-300 ease-wedoura group-hover:text-mute">

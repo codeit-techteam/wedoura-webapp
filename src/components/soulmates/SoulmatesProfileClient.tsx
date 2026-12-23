@@ -2,34 +2,69 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { SoulmatesAuthGate } from "@/components/soulmates/SoulmatesAuthGate";
 import { SoulmateProfileView } from "@/components/soulmates/SoulmateProfileView";
 import { SoulmatesToast } from "@/components/soulmates/SoulmatesToast";
 import { Container } from "@/components/ui/Container";
 import {
   blockSoulmateProfile,
+  getSoulmateProfileForMember,
+  isVerifiedStatus,
+  ownPreviewProfile,
   reportSoulmateProfile,
   respondToIntroduction,
   undoIntroductionResponse,
-  useMyIntroductionViews,
   useMySoulmateProfile,
+  type SoulmateProfileLookup,
 } from "@/lib/soulmates-api";
+
+type Loaded = { profileId: string; result: SoulmateProfileLookup | null };
+
+function Unavailable() {
+  return (
+    <main className="bg-ivory pb-section-sm">
+      <Container className="pt-16">
+        <h1 className="font-serif text-h2 text-ink">This profile isn’t available</h1>
+        <p className="mt-3 max-w-prose text-body text-mute">
+          Soulmates only shows people you have been introduced to.
+        </p>
+        <Link
+          href="/soulmates/me"
+          className="mt-8 inline-flex min-h-11 items-center border-b border-gold pb-1 font-sans text-[12px] font-medium tracking-[0.22em] uppercase"
+        >
+          Back to Soulmates
+        </Link>
+      </Container>
+    </main>
+  );
+}
 
 function ProfileBody({ profileId }: { profileId: string }) {
   const router = useRouter();
   const mine = useMySoulmateProfile();
-  const views = useMyIntroductionViews();
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ message: string; introId?: string } | null>(null);
   const [blockedLocal, setBlockedLocal] = useState(false);
 
-  const view = useMemo(
-    () => views.find((v) => v.profile.id === profileId) ?? null,
-    [views, profileId],
+  useEffect(() => {
+    let cancelled = false;
+    void getSoulmateProfileForMember(profileId).then((res) => {
+      if (!cancelled) setLoaded({ profileId, result: res.ok ? res.value : null });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [profileId]);
+
+  const lookup = loaded?.profileId === profileId ? loaded.result : undefined;
+  const preview = useMemo(
+    () => (lookup?.preview ? ownPreviewProfile(lookup.profile) : null),
+    [lookup],
   );
 
-  if (!mine) {
+  if (lookup === undefined) {
     return (
       <main className="bg-ivory pb-section-sm">
         <Container className="pt-12">
@@ -39,34 +74,25 @@ function ProfileBody({ profileId }: { profileId: string }) {
     );
   }
 
-  if (profileId === mine.id) {
+  if (preview) {
     return (
       <main className="bg-ivory pb-section-sm">
         <Container className="pt-8">
-          <SoulmateProfileView profile={mine} preview />
+          <SoulmateProfileView
+            profile={preview}
+            preview
+            unverified={!lookup?.preview || !isVerifiedStatus(lookup.profile.status)}
+          />
         </Container>
       </main>
     );
   }
 
-  if (!view || blockedLocal) {
-    return (
-      <main className="bg-ivory pb-section-sm">
-        <Container className="pt-16">
-          <h1 className="font-serif text-h2 text-ink">This profile isn’t available</h1>
-          <p className="mt-3 max-w-prose text-body text-mute">
-            Soulmates only shows people you have been introduced to.
-          </p>
-          <Link
-            href="/soulmates/me"
-            className="mt-8 inline-flex min-h-11 items-center border-b border-gold pb-1 font-sans text-[12px] font-medium tracking-[0.22em] uppercase"
-          >
-            Back to Soulmates
-          </Link>
-        </Container>
-      </main>
-    );
-  }
+  if (!lookup || lookup.preview || blockedLocal) return <Unavailable />;
+
+  const view = lookup.introduction;
+  const setView = (next: typeof view) =>
+    setLoaded({ profileId, result: { preview: false, introduction: next } });
 
   return (
     <main className="bg-ivory pb-section-sm">
@@ -85,35 +111,44 @@ function ProfileBody({ profileId }: { profileId: string }) {
             busy={busy}
             onInterested={async () => {
               setBusy(true);
-              const result = await respondToIntroduction(view.introduction.id, "interested");
+              const result = await respondToIntroduction(view.id, "interested");
               setBusy(false);
+              if (!result.ok) {
+                setToast({ message: result.error });
+                return;
+              }
+              setView(result.value);
               setToast({
                 message:
-                  result.ok && result.value.status === "mutual"
-                    ? "It’s a mutual match."
-                    : "Marked as interested.",
+                  result.value.status === "mutual" ? "It’s a mutual match." : "Marked as interested.",
               });
             }}
             onNotForMe={async () => {
               setBusy(true);
-              await respondToIntroduction(view.introduction.id, "not_for_me");
+              const result = await respondToIntroduction(view.id, "not_for_me");
               setBusy(false);
-              setToast({
-                message: "Removed from your introductions.",
-                introId: view.introduction.id,
-              });
-              window.setTimeout(() => router.push("/soulmates/me"), 1200);
+              if (!result.ok) {
+                setToast({ message: result.error });
+                return;
+              }
+              setView(result.value);
+              // Stays on this page until the toast is closed, so Undo is there to use.
+              setToast({ message: "Removed from your introductions.", introId: view.id });
             }}
             onReport={async (reason, note) => {
-              await reportSoulmateProfile({
+              const result = await reportSoulmateProfile({
                 reportedProfileId: view.profile.id,
                 reason,
                 note,
               });
-              setToast({ message: "Report sent to our team." });
+              setToast({ message: result.ok ? "Report sent to our team." : result.error });
             }}
             onBlock={async () => {
-              await blockSoulmateProfile(view.profile.id);
+              const result = await blockSoulmateProfile(view.profile.id);
+              if (!result.ok) {
+                setToast({ message: result.error });
+                return;
+              }
               setBlockedLocal(true);
               setToast({ message: "Blocked. They won’t appear in your introductions." });
               router.push("/soulmates/me");
@@ -128,13 +163,21 @@ function ProfileBody({ profileId }: { profileId: string }) {
           onAction={
             toast.introId
               ? async () => {
-                  await undoIntroductionResponse(toast.introId!);
-                  setToast(null);
-                  router.push("/soulmates/me");
+                  const result = await undoIntroductionResponse(toast.introId!);
+                  if (!result.ok) {
+                    setToast({ message: result.error });
+                    return;
+                  }
+                  setView(result.value);
+                  setToast({ message: "Undone. The introduction is back." });
                 }
               : undefined
           }
-          onDismiss={() => setToast(null)}
+          onDismiss={() => {
+            const leave = toast.introId !== undefined;
+            setToast(null);
+            if (leave) router.push("/soulmates/me");
+          }}
         />
       ) : null}
     </main>

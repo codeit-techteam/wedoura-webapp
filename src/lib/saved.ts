@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { isRemoteCoupleSignedIn } from "@/lib/couple-auth";
 
 /**
@@ -74,14 +74,18 @@ export function useSaved(): readonly string[] {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }
 
+/** Memoised on the snapshot: callers put these lists in effect dependencies. */
 export function useSavedVendors(): readonly string[] {
-  return useSaved().filter((s) => !s.startsWith("story:"));
+  const saved = useSaved();
+  return useMemo(() => saved.filter((s) => !s.startsWith("story:")), [saved]);
 }
 
 export function useSavedStories(): readonly string[] {
-  return useSaved()
-    .filter((s) => s.startsWith("story:"))
-    .map((s) => s.slice("story:".length));
+  const saved = useSaved();
+  return useMemo(
+    () => saved.filter((s) => s.startsWith("story:")).map((s) => s.slice("story:".length)),
+    [saved],
+  );
 }
 
 export function useSavedCount(): number {
@@ -100,6 +104,11 @@ export function toggleSaved(slug: string, kind: SavedKind = "vendor") {
       body: JSON.stringify({ key, saved }),
     }).catch(() => {});
   }
+}
+
+/** Empties the device list (on sign-out of a live couple account). */
+export function clearSaved() {
+  write(EMPTY);
 }
 
 /**

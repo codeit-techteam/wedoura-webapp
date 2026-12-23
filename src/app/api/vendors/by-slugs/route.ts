@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getVendorSummariesBySlugs } from "@/lib/api";
 
-const MAX_SLUGS = 200;
+/** Same as the couple shortlist limit on the API. */
+const MAX_SLUGS = 300;
 
 /** GET /api/vendors/by-slugs?slugs=a,b,c — summaries for the visitor's saved
  *  shortlist (see docs/api-contract.md, GET /vendors?slugs=). Unknown and

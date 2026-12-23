@@ -24,6 +24,7 @@ import { partners } from "@/data/partners";
 import { photoList } from "@/data/photos";
 import { realWeddings } from "@/data/real-weddings";
 import type {
+  HoneymoonSitemap,
   BlogPost,
   Category,
   CategorySlug,
@@ -50,6 +51,7 @@ import type {
 import { listings } from "@/data/vendors";
 import { isRemoteApi } from "@/lib/api-config";
 import * as remote from "@/lib/api-remote";
+import { HONEYMOON_MOODS } from "@/lib/honeymoon-moods";
 import { listingToDetail, listingToSummary } from "@/lib/listing-view";
 import { isSanityConfigured } from "@/lib/sanity";
 import {
@@ -529,6 +531,14 @@ export async function listWeddingStyles(): Promise<string[]> {
   return [...new Set(realWeddings.map((w) => w.style))].sort();
 }
 
+/** Cities that have at least one published story (the /real-weddings city filter). */
+export async function listWeddingCities(): Promise<City[]> {
+  const slugs = new Set(
+    isRemoteApi() ? await remote.remoteListWeddingCitySlugs() : realWeddings.map((w) => w.city),
+  );
+  return (await listAllCities()).filter((c) => slugs.has(c.slug));
+}
+
 /* ------------------------------------------------------------ articles */
 
 export interface ArticleListParams {
@@ -550,6 +560,8 @@ export async function listArticles(params: ArticleListParams = {}): Promise<Page
       emptyPage<BlogPost>(params),
     );
   }
+  // The live site never falls back to the sample Journal.
+  if (isRemoteApi()) return emptyPage<BlogPost>(params);
   const all = [...blogPosts]
     .filter((p) => !params.category || p.category.toLowerCase() === params.category.toLowerCase())
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -557,23 +569,29 @@ export async function listArticles(params: ArticleListParams = {}): Promise<Page
 }
 
 export async function getArticle(slug: string): Promise<BlogPost | undefined> {
-  if (isSanityConfigured()) return sanityGetArticle(slug);
+  if (isSanityConfigured()) {
+    return sanitySoft("getArticle", () => sanityGetArticle(slug), undefined);
+  }
+  if (isRemoteApi()) return undefined;
   return blogPosts.find((p) => p.slug === slug);
 }
 
 /** Distinct article categories, for the blog tabs. */
 export async function listArticleCategories(): Promise<string[]> {
   if (isSanityConfigured()) return sanitySoft("listArticleCategories", sanityArticleCategories, []);
+  if (isRemoteApi()) return [];
   return [...new Set(blogPosts.map((p) => p.category))];
 }
 
 /* ---------------------------------------------------------------- misc */
 
 export async function listDestinations(): Promise<Destination[]> {
+  if (isRemoteApi()) return remote.remoteListDestinations();
   return destinations;
 }
 
 export async function getDestination(slug: string): Promise<Destination | undefined> {
+  if (isRemoteApi()) return remote.remoteGetDestination(slug);
   return destinations.find((d) => d.slug === slug);
 }
 
@@ -630,12 +648,14 @@ export async function listSoulmatesWaitlist(): Promise<SoulmatesWaitlist[]> {
 }
 
 export async function listExperiences(mood?: string): Promise<Experience[]> {
+  if (isRemoteApi()) return remote.remoteListExperiences(mood);
   if (!mood) return experiences;
   const m = mood.toLowerCase();
   return experiences.filter((e) => !e.moods?.length || e.moods.some((x) => x.toLowerCase() === m));
 }
 
 export async function getExperience(slug: string): Promise<Experience | undefined> {
+  if (isRemoteApi()) return remote.remoteGetExperience(slug);
   return experiences.find((e) => e.slug === slug);
 }
 
@@ -645,6 +665,7 @@ export type PackageListParams = {
 };
 
 export async function listHoneymoonPackages(params: PackageListParams = {}): Promise<HoneymoonPackage[]> {
+  if (isRemoteApi()) return remote.remoteListPackages(params);
   let list = [...honeymoonPackages];
   if (params.mood) {
     const m = params.mood.toLowerCase();
@@ -658,7 +679,9 @@ export async function listHoneymoonPackages(params: PackageListParams = {}): Pro
 }
 
 export async function getHoneymoonPackage(slug: string): Promise<HoneymoonPackage | undefined> {
-  const pkg = honeymoonPackages.find((item) => item.slug === slug);
+  const pkg = isRemoteApi()
+    ? await remote.remoteGetPackage(slug)
+    : honeymoonPackages.find((item) => item.slug === slug);
   if (!pkg) return undefined;
   // Drop vendorSlug when the agency is not published.
   if (pkg.vendorSlug && !(await publishedSlugSet([pkg.vendorSlug])).has(pkg.vendorSlug)) {
@@ -687,18 +710,8 @@ function hotelMatchesMood(detail: VendorDetail, mood?: string): boolean {
 
 /** Published hotel listings for the honeymoon stays directory. */
 export async function listStays(params: { mood?: string; limit?: number } = {}): Promise<VendorSummary[]> {
-  if (isRemoteApi()) {
-    // Only hotels that filled in their honeymoon details have a stay page.
-    const hotels = await remote.remoteListVendors({ category: "hotels", limit: 60 });
-    const details = await Promise.all(hotels.items.map((h) => remote.remoteGetVendor(h.slug)));
-    const keep = new Set(
-      details
-        .filter((d): d is VendorDetail => d !== undefined && hotelMatchesMood(d, params.mood))
-        .map((d) => d.slug),
-    );
-    const stays = hotels.items.filter((h) => keep.has(h.slug));
-    return stays.slice(0, params.limit ?? stays.length);
-  }
+  // Only hotels that filled in their honeymoon details have a stay page.
+  if (isRemoteApi()) return remote.remoteListStays(params);
   let hotels = published().filter((l) => l.category === "hotels" && l.travel?.kind === "hotel");
   if (params.mood) {
     const m = params.mood.toLowerCase();
@@ -724,7 +737,7 @@ export async function getStay(slug: string): Promise<VendorDetail | undefined> {
 }
 
 export async function listHoneymoonMoods(): Promise<string[]> {
-  return ["Beach", "Hills", "Heritage", "Backwaters", "Overseas"];
+  return [...HONEYMOON_MOODS];
 }
 
 export async function searchSuggestions(query: string): Promise<SearchSuggestions> {
@@ -811,4 +824,14 @@ export async function listSitemapVendors(): Promise<
     category: v.category,
     updatedAt: v.publishedAt ?? "",
   }));
+}
+
+/** GET /sitemap/honeymoon — published destination and package slugs with their last change (HNY-12). */
+export async function listHoneymoonSitemap(): Promise<HoneymoonSitemap> {
+  if (isRemoteApi()) return remote.remoteListHoneymoonSitemap();
+  const [places, packages] = await Promise.all([listDestinations(), listHoneymoonPackages()]);
+  return {
+    destinations: places.map((d) => ({ slug: d.slug })),
+    packages: packages.map((p) => ({ slug: p.slug })),
+  };
 }

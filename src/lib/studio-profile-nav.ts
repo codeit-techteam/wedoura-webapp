@@ -12,7 +12,8 @@ export type ProfileNavId =
   | "faqs"
   | "kind-words"
   | "interview"
-  | "venue";
+  | "venue"
+  | "honeymoon";
 
 export type ProfileNavItem = {
   id: ProfileNavId;
@@ -99,6 +100,16 @@ export const PROFILE_NAV: ProfileNavItem[] = [
     publicAnchor: "spaces",
     show: (l) => l.category === "venues",
     visibleOnProfile: (l) => Boolean(l.venue?.spaceDetails?.length || l.venue?.spaces?.length),
+  },
+  {
+    id: "honeymoon",
+    href: "/vendor-studio/profile/honeymoon",
+    label: "Honeymoon details",
+    help: "Hotels: rooms, dining, getting there and experiences. Agencies: destinations and registrations.",
+    publicAnchor: "",
+    show: (l) => l.category === "hotels" || l.category === "travel-agencies",
+    visibleOnProfile: (l) =>
+      l.travel?.kind === "hotel" ? Boolean(l.travel.propertyType) : Boolean(l.travel?.destinations.length),
   },
 ];
 

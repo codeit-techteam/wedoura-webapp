@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import { isRemoteApi } from "@/lib/api-config";
 import { backendPost } from "@/lib/backend";
 import {
-  VENDOR_SESSION_COOKIE,
+  readKeepSignedIn,
   readVendorSessionCookie,
-  vendorSessionCookieOptions,
+  setSessionCookies,
 } from "@/lib/vendor-session";
 
 type ChangePasswordValue = {
@@ -38,9 +38,10 @@ export async function POST(request: Request) {
     );
   }
 
+  const keepSignedIn = await readKeepSignedIn();
   const { status, body: result } = await backendPost<ChangePasswordValue>(
     "auth/change-password",
-    { currentPassword: body.currentPassword, newPassword: body.newPassword },
+    { currentPassword: body.currentPassword, newPassword: body.newPassword, keepSignedIn },
     { session, timeoutMs: 20_000 },
   );
   if (!result.ok) {
@@ -48,10 +49,6 @@ export async function POST(request: Request) {
   }
 
   const response = NextResponse.json({ ok: true, value: { changed: true } });
-  response.cookies.set(
-    VENDOR_SESSION_COOKIE,
-    result.value.sessionCookie,
-    vendorSessionCookieOptions(false, result.value.expiresInSeconds),
-  );
+  setSessionCookies(response, result.value.sessionCookie, keepSignedIn, result.value.expiresInSeconds);
   return response;
 }

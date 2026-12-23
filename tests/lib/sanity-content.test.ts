@@ -50,6 +50,9 @@ describe("toBlogPost", () => {
   it("drops an article without a slug, title or cover", () => {
     expect(toBlogPost({ slug: "x", title: "X" })).toBeUndefined();
     expect(toBlogPost({ title: "X", cover: photo })).toBeUndefined();
+    expect(
+      toBlogPost({ slug: "venue-guide", title: "Venue guide", cover: photo }),
+    ).toBeUndefined();
   });
 });
 
@@ -62,7 +65,10 @@ describe("sanityListArticles", () => {
     fetchMock.mockResolvedValue(
       new Response(
         JSON.stringify({
-          result: { items: [{ slug: "venue-guide", title: "Venue guide", cover: photo }], total: 13 },
+          result: {
+            items: [{ slug: "venue-guide", title: "Venue guide", date: "2026-12-01", cover: photo }],
+            total: 13,
+          },
         }),
       ),
     );

@@ -3,7 +3,7 @@ import { isRemoteApi } from "@/lib/api-config";
 import { backendPost } from "@/lib/backend";
 import { readVendorSessionCookie } from "@/lib/vendor-session";
 
-/** POST /api/me/identity-document — re-upload after a rejection. */
+/** POST /api/me/identity-document — re-upload after a rejection, or an invited vendor's first document. */
 export async function POST(request: Request) {
   if (!isRemoteApi()) {
     return NextResponse.json(

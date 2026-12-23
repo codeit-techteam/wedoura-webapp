@@ -7,6 +7,17 @@ const UNIT_LABEL: Record<PriceUnit, string> = {
   on_request: "",
 };
 
+const LONG_DATE = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", year: "numeric" });
+const MONTH_YEAR = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" });
+
+/** A Journal date, or "" when the value is missing or not a date. */
+export function formatArticleDate(iso: string, style: "long" | "month" = "long"): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return (style === "month" ? MONTH_YEAR : LONG_DATE).format(date);
+}
+
 /** "₹1,50,000" in the Indian grouping. */
 export function formatINR(amount: number): string {
   return `₹${new Intl.NumberFormat("en-IN").format(amount)}`;

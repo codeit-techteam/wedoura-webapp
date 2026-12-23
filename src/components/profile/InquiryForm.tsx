@@ -46,8 +46,9 @@ const EMPTY: Values = {
 function validate(values: Values): Partial<Record<keyof Values, string>> {
   const errors: Partial<Record<keyof Values, string>> = {};
   if (!values.name.trim()) errors.name = "Please add your names.";
-  const digits = values.whatsapp.replace(/\D/g, "");
-  if (digits.length < 8) errors.whatsapp = "Please add a WhatsApp or phone number so we can reach you.";
+  // Same rule as the API: the last 10 digits form an Indian mobile number (6 to 9 first).
+  const digits = values.whatsapp.replace(/\D/g, "").slice(-10);
+  if (!/^[6-9]\d{9}$/.test(digits)) errors.whatsapp = "Enter a 10-digit Indian WhatsApp number.";
   if (!values.city.trim()) errors.city = "Where is the wedding?";
   return errors;
 }

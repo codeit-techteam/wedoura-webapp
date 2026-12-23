@@ -109,6 +109,14 @@ export function StayBooking({ slug, name, cityName, cover, rooms, roomPhotos, mo
       weddingMonth: checkIn.slice(0, 7),
       message: lines.join("\n"),
       source: "package_book",
+      booking: {
+        checkIn,
+        checkOut,
+        guests: adults,
+        room: chosenRoom?.name,
+        moments: pickedMoments.map((m) => m.name),
+        requests: requests.trim() || undefined,
+      },
       coupleEmail: getCoupleEmail() ?? undefined,
     });
     setBusy(false);
@@ -146,13 +154,13 @@ export function StayBooking({ slug, name, cityName, cover, rooms, roomPhotos, mo
           <p className="lead">
             {niceDate(checkIn)} to {niceDate(checkOut)} · {chosenRoom?.name}
             {pickedMoments.length > 0 && ` · ${pickedMoments.length} ${pickedMoments.length === 1 ? "moment" : "moments"}`}
-            . You’ll hear back on WhatsApp at +91 {phone.replace(/\D/g, "").slice(0, 10)}.
+            . We’ll reply on WhatsApp at +91 {phone.replace(/\D/g, "").slice(0, 10)}.
           </p>
           <div className="dnext">
             <div>
               <b>1</b>
-              <h3>Confirmation on WhatsApp</h3>
-              <p>Your request and stay outline arrive in a few minutes.</p>
+              <h3>The hotel has your request</h3>
+              <p>Your dates, room and moments are with them.</p>
             </div>
             <div>
               <b>2</b>
@@ -294,6 +302,7 @@ export function StayBooking({ slug, name, cityName, cover, rooms, roomPhotos, mo
                 <input
                   placeholder="Anniversary cake, late check-out, a quiet room…"
                   value={requests}
+                  maxLength={1000}
                   onChange={(e) => setRequests(e.target.value)}
                 />
               </label>

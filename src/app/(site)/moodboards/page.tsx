@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = pageMeta({
   title: "Moodboards",
-  description: "Your moodboard of vendors and real weddings, kept on this device.",
+  description: "Your moodboard of vendors and real weddings.",
   path: "/moodboards",
   noIndex: true,
 });
@@ -36,7 +36,8 @@ export default async function MoodboardsPage() {
           ]}
         />
         <p className="mt-5 max-w-[36em] text-[1.1875rem] leading-relaxed text-mute">
-          Kept on this device only, until accounts arrive. Vendors and stories you pin wait here.
+          Vendors and stories you pin wait here. Sign in and your saved vendors stay with your account on every
+          device; saved stories stay on this device.
         </p>
       </Container>
       <Container width="wide" className="mt-10">

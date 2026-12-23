@@ -11,9 +11,14 @@ import { Container } from "@/components/ui/Container";
 import { Label } from "@/components/ui/Label";
 import { Text } from "@/components/ui/Text";
 import { getDestination, listDestinations } from "@/lib/api";
+import { isRemoteApi } from "@/lib/api-config";
 import { pageMeta } from "@/lib/seo";
 
+export const dynamic = "force-dynamic";
+
 export async function generateStaticParams() {
+  // Live destinations come from the API at request time.
+  if (isRemoteApi()) return [];
   const all = await listDestinations();
   return all.map((d) => ({ slug: d.slug }));
 }
@@ -49,7 +54,8 @@ export default async function HoneymoonDestinationPage({ params }: PageProps<"/h
           />
           <MaskedHeading as="h1" className="mt-5 max-w-3xl font-serif text-display" lines={[destination.name]} />
           <p className="mt-4 text-body text-white/90">
-            {destination.country} · Best from {destination.bestMonths}
+            {destination.country}
+            {destination.bestMonths ? ` · Best from ${destination.bestMonths}` : ""}
           </p>
         </Container>
       </section>
@@ -72,56 +78,64 @@ export default async function HoneymoonDestinationPage({ params }: PageProps<"/h
         </Container>
       </section>
 
-      <section aria-label="What to experience" className="bg-ivory py-section-sm">
-        <Container>
-          <MaskedHeading as="h2" className="font-serif text-h2" lines={["What to experience"]} />
-          <ul className="mt-10 grid gap-2 md:grid-cols-3">
-            {destination.experiences.map((item, i) => (
-              <Reveal as="li" key={item.title} delay={i * 0.08} className="flex flex-col gap-4 bg-white p-6 md:p-8">
-                <p className="font-serif text-h3">{item.title}</p>
-                <Text tone="mute">{item.description}</Text>
-              </Reveal>
-            ))}
-          </ul>
-        </Container>
-      </section>
+      {destination.experiences.length > 0 ? (
+        <section aria-label="What to experience" className="bg-ivory py-section-sm">
+          <Container>
+            <MaskedHeading as="h2" className="font-serif text-h2" lines={["What to experience"]} />
+            <ul className="mt-10 grid gap-2 md:grid-cols-3">
+              {destination.experiences.map((item, i) => (
+                <Reveal as="li" key={item.title} delay={i * 0.08} className="flex flex-col gap-4 bg-white p-6 md:p-8">
+                  <p className="font-serif text-h3">{item.title}</p>
+                  <Text tone="mute">{item.description}</Text>
+                </Reveal>
+              ))}
+            </ul>
+          </Container>
+        </section>
+      ) : null}
 
-      <section aria-label="Photographs" className="py-section-sm">
-        <Container width="wide">
-          <MaskedHeading as="h2" className="font-serif text-h2" lines={["In photographs"]} />
-          <p className="mt-3 max-w-prose text-mute">A sense of the place—light, water and the pace of the days.</p>
-          <div className="mt-10">
-            <PhotoGrid photos={destination.gallery} columns={3} sizes="(min-width: 64rem) 28vw, (min-width: 48rem) 33vw, 50vw" />
-          </div>
-        </Container>
-      </section>
+      {destination.gallery.length > 0 ? (
+        <section aria-label="Photographs" className="py-section-sm">
+          <Container width="wide">
+            <MaskedHeading as="h2" className="font-serif text-h2" lines={["In photographs"]} />
+            <p className="mt-3 max-w-prose text-mute">A sense of the place—light, water and the pace of the days.</p>
+            <div className="mt-10">
+              <PhotoGrid photos={destination.gallery} columns={3} sizes="(min-width: 64rem) 28vw, (min-width: 48rem) 33vw, 50vw" />
+            </div>
+          </Container>
+        </section>
+      ) : null}
 
-      <section aria-label="Why couples choose this" className="border-t border-line bg-white py-section-sm">
-        <Container>
-          <MaskedHeading as="h2" className="font-serif text-h2" lines={["Why couples come here"]} />
-          <ul className="mt-8 border-t border-line">
-            {destination.whyCouples.map((line) => (
-              <li key={line} className="border-b border-line py-5 text-body text-ink md:py-6">
-                {line}
-              </li>
-            ))}
-          </ul>
-        </Container>
-      </section>
+      {destination.whyCouples.length > 0 ? (
+        <section aria-label="Why couples choose this" className="border-t border-line bg-white py-section-sm">
+          <Container>
+            <MaskedHeading as="h2" className="font-serif text-h2" lines={["Why couples come here"]} />
+            <ul className="mt-8 border-t border-line">
+              {destination.whyCouples.map((line) => (
+                <li key={line} className="border-b border-line py-5 text-body text-ink md:py-6">
+                  {line}
+                </li>
+              ))}
+            </ul>
+          </Container>
+        </section>
+      ) : null}
 
-      <section aria-label="Good to know" className="border-t border-line bg-ivory py-section-sm">
-        <Container>
-          <MaskedHeading as="h2" className="font-serif text-h2" lines={["Good to know"]} />
-          <dl className="mt-10 grid gap-8 sm:grid-cols-2">
-            {destination.practical.map((row) => (
-              <div key={row.label}>
-                <dt className="label text-mute">{row.label}</dt>
-                <dd className="mt-2 max-w-prose text-body">{row.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </Container>
-      </section>
+      {destination.practical.length > 0 ? (
+        <section aria-label="Good to know" className="border-t border-line bg-ivory py-section-sm">
+          <Container>
+            <MaskedHeading as="h2" className="font-serif text-h2" lines={["Good to know"]} />
+            <dl className="mt-10 grid gap-8 sm:grid-cols-2">
+              {destination.practical.map((row) => (
+                <div key={row.label}>
+                  <dt className="label text-mute">{row.label}</dt>
+                  <dd className="mt-2 max-w-prose text-body">{row.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </Container>
+        </section>
+      ) : null}
 
       <section aria-label="Plan it with us" className="border-t border-line py-section-sm">
         <Container>

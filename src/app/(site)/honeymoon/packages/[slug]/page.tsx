@@ -12,13 +12,16 @@ import { PhotoGrid } from "@/components/media/PhotoGrid";
 import type { SubnavSection } from "@/components/profile/StickySubnav";
 import { Accordion } from "@/components/ui/Accordion";
 import type { Experience } from "@/data/types";
-import { getExperience, getHoneymoonPackage, getPhoto, getVendor, listHoneymoonPackages } from "@/lib/api";
+import { getExperience, getHoneymoonPackage, getPhoto, getStay, getVendor, listHoneymoonPackages } from "@/lib/api";
+import { isRemoteApi } from "@/lib/api-config";
 import { formatINR } from "@/lib/format";
 import { pageMeta } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
 export async function generateStaticParams() {
+  // Live packages come from the API at request time.
+  if (isRemoteApi()) return [];
   const packages = await listHoneymoonPackages();
   return packages.map((pkg) => ({ slug: pkg.slug }));
 }
@@ -52,12 +55,15 @@ export default async function HoneymoonPackagePage({ params }: PageProps<"/honey
   const pkg = await getHoneymoonPackage(slug);
   if (!pkg) notFound();
 
-  const [agency, moments, stayPhotos] = await Promise.all([
+  const [agency, moments, stayPhotos, stayLinks] = await Promise.all([
     pkg.vendorSlug ? getVendor(pkg.vendorSlug) : undefined,
     Promise.all((pkg.momentSlugs ?? []).map((s) => getExperience(s))).then(
       (list) => list.filter(Boolean) as Experience[],
     ),
-    Promise.all((pkg.stays ?? []).map(async (s) => (s.photoId ? await getPhoto(s.photoId) : undefined))),
+    Promise.all((pkg.stays ?? []).map(async (s) => s.photo ?? (s.photoId ? await getPhoto(s.photoId) : undefined))),
+    Promise.all(
+      (pkg.stays ?? []).map(async (s) => (s.staySlug && (await getStay(s.staySlug)) ? s.staySlug : undefined)),
+    ),
   ]);
 
   const from = packageFromPrice(pkg);
@@ -238,7 +244,7 @@ export default async function HoneymoonPackagePage({ params }: PageProps<"/honey
               );
               return (
                 <article className="stay" key={stay.name}>
-                  {stay.staySlug ? <Link href={`/honeymoon/stays/${stay.staySlug}`}>{body}</Link> : body}
+                  {stayLinks[i] ? <Link href={`/honeymoon/stays/${stayLinks[i]}`}>{body}</Link> : body}
                 </article>
               );
             })}
@@ -288,7 +294,7 @@ export default async function HoneymoonPackagePage({ params }: PageProps<"/honey
             <div className="hd">
               <div>
                 <span className="cap gold">
-                  {pkg.collections.length > 1 ? "Three ways to take it" : "How to take it"}
+                  {pkg.collections.length > 1 ? "Ways to take it" : "How to take it"}
                 </span>
                 <h2>
                   The <em>collections</em>

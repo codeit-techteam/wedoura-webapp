@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { clearSaved } from "@/lib/saved";
 
 /**
  * Couple / member session. Sample mode is a localStorage mock (demos:
@@ -34,6 +35,8 @@ export type CoupleAccount = {
   notifications: CoupleNotification[];
   /** Live-site account backed by the API session. */
   remote?: boolean;
+  /** False when the login is Google only. Missing on older copies means true. */
+  hasPassword?: boolean;
 };
 
 /** GET /v1/me/couple */
@@ -46,6 +49,7 @@ export type CoupleMe = {
   onboarded: boolean;
   shortlist: string[];
   enquiryCount: number;
+  hasPassword?: boolean;
 };
 
 /** GET /v1/me/couple/enquiries */
@@ -191,7 +195,8 @@ type Envelope<T> =
   | { ok: true; value: T }
   | { ok: false; error?: { code?: string; message?: string; fields?: Record<string, string> } | string };
 
-async function remoteJson<T>(
+/** JSON call to a website route (`/api/...`) that unwraps the API envelope; field errors are joined. */
+export async function remoteJson<T>(
   path: string,
   init?: { method?: string; body?: unknown },
 ): Promise<{ ok: true; value: T } | { ok: false; error: string; code?: string; status: number }> {
@@ -230,6 +235,7 @@ function fromMe(me: CoupleMe): CoupleAccount {
     onboarded: me.onboarded,
     notifications: [],
     remote: true,
+    hasPassword: me.hasPassword !== false,
   };
 }
 
@@ -337,7 +343,7 @@ export async function coupleLogin(emailRaw: string, password: string): Promise<C
 
   // Any other email+password creates a new (not yet onboarded) session for the demo.
   if (!/^\S+@\S+\.\S+$/.test(email)) return { ok: false, error: "An email address, please." };
-  if (password.length < 6) return { ok: false, error: "That password does not match." };
+  if (password.length < 8) return { ok: false, error: "Use a password of at least 8 characters." };
 
   const account: CoupleAccount = {
     email,
@@ -364,6 +370,8 @@ export async function coupleLogout(): Promise<void> {
     } catch {
       /* local sign-out still happens */
     }
+    // The shortlist lives on the account; leaving it on the device would merge it into the next sign-in.
+    clearSaved();
   }
   write(null);
 }

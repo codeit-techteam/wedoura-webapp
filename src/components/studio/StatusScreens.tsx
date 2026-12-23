@@ -32,11 +32,22 @@ export function AccountStatusScreen({
   remote?: boolean;
 }) {
   const documentRejected = document?.status === "rejected";
+  // An invited vendor's account is made by the team, without an identity document.
+  const documentMissing = remote && account.status === "applied" && document === null;
 
   return (
     <main className="flex min-h-dvh flex-col justify-center bg-ivory py-16">
       <Container>
-        {account.status === "applied" && !documentRejected && (
+        {documentMissing && (
+          <Card label="Identity document" title="Upload your ID to finish your application." role="status">
+            <p className="mt-4 text-mute">
+              We check every vendor&apos;s identity before approval. Upload a masked Aadhaar or another government
+              ID; only our team sees it.
+            </p>
+            <ReuploadForm />
+          </Card>
+        )}
+        {account.status === "applied" && !documentRejected && !documentMissing && (
           <Card label="Application received" title="Your application is under review." role="status">
             <p className="mt-4 text-mute">
               We look at every application by hand, usually within a few days. Once you are approved, this
@@ -121,6 +132,7 @@ function ReuploadForm({ type }: { type?: string }) {
       type: draft.type,
       frontUploadToken: uploaded.frontUploadToken,
       backUploadToken: uploaded.backUploadToken,
+      consentAt: draft.consentAt,
     });
     setBusy(false);
     setNote("");
@@ -134,7 +146,7 @@ function ReuploadForm({ type }: { type?: string }) {
 
   return (
     <div className="mt-8 grid gap-6">
-      <IdentityDocumentFields value={draft} onChange={setDraft} errors={errors} lockType />
+      <IdentityDocumentFields value={draft} onChange={setDraft} errors={errors} lockType={Boolean(type)} />
       {formError ? (
         <p className="text-small text-ink" role="alert">
           {formError}

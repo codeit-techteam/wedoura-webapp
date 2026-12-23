@@ -4,7 +4,7 @@ import { DemoPublicProfile } from "@/components/profile/DemoPublicProfile";
 import { VendorProfile } from "@/components/profile/VendorProfile";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { isRemoteApi } from "@/lib/api-config";
-import { getCategory, getVendor, isKnownVendorSlug, listAllCategories, listAllCities, listSimilar, listVendors } from "@/lib/api";
+import { getCategory, getVendor, listAllCategories, listAllCities, listSimilar, listVendors } from "@/lib/api";
 import { breadcrumbSchema, vendorSchema } from "@/lib/schema";
 import { pageMeta } from "@/lib/seo";
 
@@ -34,12 +34,7 @@ export async function generateMetadata({ params }: PageProps<"/vendors/[slug]">)
 export default async function VendorPage({ params }: PageProps<"/vendors/[slug]">) {
   const { slug } = await params;
   const vendor = await getVendor(slug);
-  if (!vendor) {
-    // Unpublished known slug (sample mode) or any miss with the API → 404.
-    // Unknown slugs no longer fall through to the demo overlay.
-    if (isRemoteApi() || (await isKnownVendorSlug(slug))) notFound();
-    notFound();
-  }
+  if (!vendor) notFound();
   if (vendor.venue || vendor.category === "venues") redirect(`/venues/${vendor.slug}`);
 
   const [similar, category, categories, cities] = await Promise.all([

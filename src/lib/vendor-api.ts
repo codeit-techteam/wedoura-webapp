@@ -22,6 +22,7 @@ import { emptyListing, readDb, resetDb, useHydrated, useMockDb, writeDb, type Mo
 import type {
   CategorySlug,
   Inquiry,
+  InquiryBooking,
   InquiryCloseReason,
   InquirySource,
   InquiryStatus,
@@ -38,6 +39,7 @@ import { normalizeInquiry } from "@/lib/inquiry";
 import {
   clearRemoteVendorStore,
   createRemoteWeddingSubmission,
+  updateRemoteWeddingSubmission,
   getRemoteVendorState,
   isRemoteVendorStudioActive,
   patchRemoteListing,
@@ -68,7 +70,9 @@ function slugify(name: string, taken: Set<string>): string {
   return slug;
 }
 
-export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
+export type Result<T> =
+  | { ok: true; value: T }
+  | { ok: false; error: string; fields?: Record<string, string> };
 
 /* ------------------------------------------------- reactive client hooks
  * Frontend conveniences over the GET endpoints, so screens re-render when
@@ -555,6 +559,44 @@ export async function submitWeddingSubmission(input: {
   return { ok: true, value: row };
 }
 
+/** PATCH /me/wedding-submissions/{id} — after "Edits requested", send the corrected wedding back for review. */
+export async function updateWeddingSubmission(
+  id: string,
+  input: {
+    coupleNames: string;
+    weddingMonth: string;
+    venue: string;
+    city: string;
+    note?: string;
+    couplePermission: boolean;
+    photos?: Photo[];
+  },
+): Promise<Result<WeddingSubmission>> {
+  if (isRemoteVendorStudioActive()) return updateRemoteWeddingSubmission(id, input);
+  const db = readDb();
+  const listing = myListing(db);
+  const current = listing?.weddingSubmissions?.find((w) => w.id === id);
+  if (!listing || !current) return { ok: false, error: "Submission not found." };
+  if (current.status !== "edits_requested") {
+    return { ok: false, error: "A submission can be changed only after edits are requested." };
+  }
+  const row: WeddingSubmission = {
+    ...current,
+    coupleNames: input.coupleNames.trim(),
+    weddingMonth: input.weddingMonth,
+    venue: input.venue.trim(),
+    city: input.city.trim(),
+    note: input.note?.trim() || undefined,
+    photos: input.photos ?? [],
+    adminNote: undefined,
+    status: "pending",
+  };
+  const weddingSubmissions = (listing.weddingSubmissions ?? []).map((w) => (w.id === id ? row : w));
+  const next = { ...listing, weddingSubmissions };
+  writeDb({ ...db, listings: db.listings.map((l) => (l.id === listing.id ? next : l)) });
+  return { ok: true, value: row };
+}
+
 /** GET /me/inquiries */
 export async function listMyInquiries(): Promise<Inquiry[]> {
   if (isRemoteVendorStudioActive()) return getRemoteVendorState().inquiries;
@@ -582,6 +624,7 @@ export type CreateInquiryInput = {
   guests?: number;
   budget?: string;
   collection?: string;
+  booking?: InquiryBooking;
   coupleEmail?: string;
 };
 
@@ -607,6 +650,7 @@ export async function createInquiry(input: CreateInquiryInput): Promise<Result<I
     guests: input.guests,
     budget: input.budget?.trim() || undefined,
     collection: input.collection?.trim() || undefined,
+    booking: input.booking,
     source: input.source,
     coupleEmail: input.coupleEmail?.trim().toLowerCase() || undefined,
     status: "new",

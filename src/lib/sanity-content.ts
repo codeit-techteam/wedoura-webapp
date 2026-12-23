@@ -80,7 +80,7 @@ const ARTICLE_CARD = `
 /** Maps a Sanity article into BlogPost. Returns undefined when a required field is missing. */
 export function toBlogPost(raw: SanityArticle): BlogPost | undefined {
   const cover = toPhoto(raw.cover ?? null);
-  if (!raw.slug || !raw.title || !cover) return undefined;
+  if (!raw.slug || !raw.title || !cover || !raw.date) return undefined;
   return {
     slug: raw.slug,
     title: raw.title,

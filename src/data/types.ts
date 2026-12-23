@@ -364,6 +364,20 @@ export type InquirySource =
   | "listing"
   | "compare";
 
+/** HNY-10: what a couple chose on a honeymoon stay or package booking form. */
+export interface InquiryBooking {
+  /** Stay dates (YYYY-MM-DD). */
+  checkIn?: string;
+  checkOut?: string;
+  /** Package arrival (YYYY-MM-DD). */
+  arrival?: string;
+  /** 1 to 4. */
+  guests?: number;
+  room?: string;
+  moments?: string[];
+  requests?: string;
+}
+
 /**
  * One couple enquiry against a listing. Only form submissions appear —
  * never vendor-added leads. Status is New / Replied / Booked / Closed.
@@ -387,6 +401,8 @@ export interface Inquiry {
   message: string;
   /** Package / collection label when the form had one. */
   collection?: string;
+  /** Honeymoon stay or package "Request to book" details (source package_book). */
+  booking?: InquiryBooking;
   source: InquirySource;
   status: InquiryStatus;
   closeReason?: InquiryCloseReason;
@@ -568,6 +584,8 @@ export interface WeddingSubmission {
   /** Up to 24 photographs the vendor uploaded with the submission. */
   photos?: Photo[];
   status: "pending" | "featured" | "declined" | "edits_requested";
+  /** Set while the story made from this submission is live (/real-weddings/{storySlug}). */
+  storySlug?: string;
   submittedAt: string;
 }
 
@@ -713,8 +731,6 @@ export interface RealWedding {
   date: string; // ISO date
   excerpt: string;
   cover: Photo;
-  /** Public like total (server count later; sample data for now). */
-  likeCount: number;
   /** e.g. "Palace", "Beach", "Garden"; drives the style filter. */
   style: string;
   /** Optional film shown inside the story. */
@@ -907,7 +923,10 @@ export interface PackageStayHighlight {
   name: string;
   description?: string;
   nights?: number;
+  /** A photo from the built-in library (sample content). */
   photoId?: string;
+  /** An uploaded photo; wins over photoId. */
+  photo?: Photo;
   staySlug?: string;
 }
 
@@ -983,6 +1002,12 @@ export interface CoupleAccount {
   shortlist: string[];
 }
 
+/** GET /sitemap/honeymoon (HNY-12): published slugs; updatedAt is ISO when the backend has it. */
+export interface HoneymoonSitemap {
+  destinations: { slug: string; updatedAt?: string }[];
+  packages: { slug: string; updatedAt?: string }[];
+}
+
 export interface PlanningRequest {
   id: string;
   name: string;
@@ -994,6 +1019,8 @@ export interface PlanningRequest {
   weddingMonth?: string;
   /** Honeymoon requests: the mood the couple picked (Beach, Hills, …). */
   mood?: string;
+  /** Honeymoon requests: the moments in the couple's plan (names). */
+  moments?: string[];
   note?: string;
   createdAt: string;
 }
@@ -1050,6 +1077,8 @@ export interface SoulmatePhoto {
   url: string;
   order: number;
   status: SoulmatePhotoStatus;
+  /** The team's reason, shown to the member when a photo is rejected. */
+  rejectReason?: string;
 }
 
 /** Identity document for a Soulmates profile — same shape as VendorDocument. */
@@ -1152,6 +1181,70 @@ export interface SoulmateBlock {
   blockerProfileId: string;
   blockedProfileId: string;
   createdAt: string;
+}
+
+/**
+ * What one member receives about another from the backend (SOUL-11). Built per
+ * viewer on the server; never the last name, date of birth, organisation,
+ * phone or identity document.
+ */
+export interface SoulmateMemberProfile {
+  id: string;
+  displayName: string;
+  firstName: string;
+  age: number | null;
+  gender: SoulmateGender;
+  heightCm: number;
+  maritalStatus: SoulmateMaritalStatus;
+  city: string;
+  community?: string;
+  languages: string[];
+  education: string;
+  fieldOfStudy: string;
+  profession: string;
+  /** Only after a mutual match, and only when not kept private. */
+  incomeBand?: string;
+  about: SoulmateProfile["about"];
+  preferences: SoulmateProfile["preferences"];
+  familyLed: boolean;
+  createdFor: SoulmateCreatedFor;
+  /** Approved photos the viewer may see (signed links). */
+  photos: { id: string; url: string; order: number }[];
+  /** True when there are photos the viewer can't see yet. */
+  photosHidden: boolean;
+  /** Only after a mutual match. */
+  whatsapp?: string;
+}
+
+export interface SoulmateMemberIntroduction {
+  id: string;
+  createdAt: string;
+  status: IntroductionStatus;
+  myResponse: IntroductionResponse;
+  /** The other side's "not for me" is never revealed. */
+  theirResponse: "pending" | "interested";
+  theirInterestAt?: string;
+  mutualAt?: string;
+  profile: SoulmateMemberProfile;
+}
+
+/** GET /soulmates/me/introductions */
+export interface SoulmateIntroductions {
+  /** Every introduction the member has not answered yet, newest first. */
+  thisWeek: SoulmateMemberIntroduction[];
+  interestedInMe: SoulmateMemberIntroduction[];
+  /** The member said yes; the other side has not answered. */
+  waitingForThem: SoulmateMemberIntroduction[];
+  mutual: SoulmateMemberIntroduction[];
+  weeklyLimit: number;
+  latestIntroductionAt?: string;
+  latestInterestAt?: string;
+}
+
+export interface SoulmateBlockedMember {
+  profileId: string;
+  displayName: string;
+  blockedAt: string;
 }
 
 /* ------------------------------------------------------------- partners */

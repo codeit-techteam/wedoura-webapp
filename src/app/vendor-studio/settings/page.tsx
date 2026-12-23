@@ -96,10 +96,12 @@ export default function SettingsPage() {
             <dt className="label text-mute">Contact person</dt>
             <dd className="mt-1 text-[length:var(--text-dash-body)] text-ink">{account.contactName}</dd>
           </div>
-          <div>
-            <dt className="label text-mute">Account WhatsApp</dt>
-            <dd className="mt-1 text-[length:var(--text-dash-body)] text-ink">{account.whatsapp || "—"}</dd>
-          </div>
+          {account.whatsapp ? (
+            <div>
+              <dt className="label text-mute">Account WhatsApp</dt>
+              <dd className="mt-1 text-[length:var(--text-dash-body)] text-ink">{account.whatsapp}</dd>
+            </div>
+          ) : null}
         </dl>
       </section>
 

@@ -122,7 +122,7 @@ export default async function HoneymoonPage({ searchParams }: PageProps<"/honeym
           initialMood={mood}
         />
         <div className="chk">
-          <span>Hand-picked five-star stays</span>
+          <span>Hand-picked stays</span>
           <span>Trusted travel agencies</span>
           <span>Candlelight and spa moments</span>
         </div>
@@ -167,47 +167,50 @@ export default async function HoneymoonPage({ searchParams }: PageProps<"/honeym
       </section>
 
       {/* Stays */}
-      <section className="sec" id="stay">
-        <div className="hd">
-          <div>
-            <span className="cap gold">Five-star stays</span>
-            <h2>
-              Hotels worth the <em>journey</em>
-            </h2>
-          </div>
-          <Link className="lnk" href="/honeymoon/stays">
-            View all hotels
-          </Link>
-        </div>
-        <nav className="tabs" aria-label="Filter stays by mood">
-          <Link className={mood === "" ? "on" : ""} href={`${patchedHref("/honeymoon", params, { mood: null })}#stay`}>
-            All moods
-          </Link>
-          {moods.map((m) => (
-            <Link
-              key={m}
-              className={mood === m ? "on" : ""}
-              href={`${patchedHref("/honeymoon", params, { mood: m })}#stay`}
-            >
-              {m}
+      {stays.length > 0 || mood || whereDest ? (
+        <section className="sec" id="stay">
+          <div className="hd">
+            <div>
+              <span className="cap gold">Stays</span>
+              <h2>
+                Hotels worth the <em>journey</em>
+              </h2>
+            </div>
+            <Link className="lnk" href="/honeymoon/stays">
+              View all hotels
             </Link>
-          ))}
-        </nav>
-        {stays.length > 0 ? (
-          <div className="vgrid">
-            {stays.map((stay) => (
-              <StayCard key={stay.slug} stay={stay} />
+          </div>
+          <nav className="tabs" aria-label="Filter stays by mood">
+            <Link className={mood === "" ? "on" : ""} href={`${patchedHref("/honeymoon", params, { mood: null })}#stay`}>
+              All moods
+            </Link>
+            {moods.map((m) => (
+              <Link
+                key={m}
+                className={mood === m ? "on" : ""}
+                href={`${patchedHref("/honeymoon", params, { mood: m })}#stay`}
+              >
+                {m}
+              </Link>
             ))}
-          </div>
-        ) : (
-          <p className="vempty">
-            No stays match that mood{whereDest ? ` around ${whereDest.name}` : ""} yet.{" "}
-            <Link className="lnk" href="/honeymoon#stay">
-              See every stay
-            </Link>
-          </p>
-        )}
-      </section>
+          </nav>
+          {stays.length > 0 ? (
+            <div className="vgrid">
+              {stays.map((stay) => (
+                <StayCard key={stay.slug} stay={stay} />
+              ))}
+            </div>
+          ) : (
+            <p className="vempty">
+              No stays match{mood ? " that mood" : ""}
+              {whereDest ? ` around ${whereDest.name}` : ""} yet.{" "}
+              <Link className="lnk" href="/honeymoon#stay">
+                See every stay
+              </Link>
+            </p>
+          )}
+        </section>
+      ) : null}
 
       {filmSrc ? <HoneymoonFilm src={filmSrc} poster={filmPoster} label="A Wedoura honeymoon, on film" /> : null}
 
@@ -218,33 +221,35 @@ export default async function HoneymoonPage({ searchParams }: PageProps<"/honeym
       </section>
 
       {/* Packages */}
-      <section className="sec" id="packages" style={{ paddingTop: 0 }}>
-        <div className="hd">
-          <div>
-            <span className="cap gold">From trusted travel agencies</span>
-            <h2>
-              Honeymoon <em>packages</em>
-            </h2>
-          </div>
-          <Link className="lnk" href="/honeymoon/packages">
-            Compare all packages
-          </Link>
-        </div>
-        {packages.length > 0 ? (
-          <div className="pks">
-            {packages.map((pkg) => (
-              <PackageRow key={pkg.slug} pkg={pkg} />
-            ))}
-          </div>
-        ) : (
-          <p className="vempty">
-            No packages match that yet.{" "}
+      {packages.length > 0 || mood || whereDest ? (
+        <section className="sec" id="packages" style={{ paddingTop: 0 }}>
+          <div className="hd">
+            <div>
+              <span className="cap gold">From trusted travel agencies</span>
+              <h2>
+                Honeymoon <em>packages</em>
+              </h2>
+            </div>
             <Link className="lnk" href="/honeymoon/packages">
-              See every package
+              Compare all packages
             </Link>
-          </p>
-        )}
-      </section>
+          </div>
+          {packages.length > 0 ? (
+            <div className="pks">
+              {packages.map((pkg) => (
+                <PackageRow key={pkg.slug} pkg={pkg} />
+              ))}
+            </div>
+          ) : (
+            <p className="vempty">
+              No packages match that yet.{" "}
+              <Link className="lnk" href="/honeymoon/packages">
+                See every package
+              </Link>
+            </p>
+          )}
+        </section>
+      ) : null}
 
       {experiences.length > 0 ? (
         <section className="sec" id="experiences">
@@ -309,30 +314,36 @@ export default async function HoneymoonPage({ searchParams }: PageProps<"/honeym
       </section>
 
       {/* Destinations */}
-      <section className="sec" id="destinations" aria-label="Destinations">
-        <div className="dest">
-          <div>
-            <span className="cap gold">Browse in India</span>
-            <div className="loc">
-              {india.map((d) => (
-                <Link key={d.slug} href={`/honeymoon/${d.slug}`}>
-                  {d.name}
-                </Link>
-              ))}
-            </div>
+      {destinations.length > 0 ? (
+        <section className="sec" id="destinations" aria-label="Destinations">
+          <div className="dest">
+            {india.length > 0 ? (
+              <div>
+                <span className="cap gold">Browse in India</span>
+                <div className="loc">
+                  {india.map((d) => (
+                    <Link key={d.slug} href={`/honeymoon/${d.slug}`}>
+                      {d.name}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            {overseas.length > 0 ? (
+              <div>
+                <span className="cap gold">Browse overseas</span>
+                <div className="loc">
+                  {overseas.map((d) => (
+                    <Link key={d.slug} href={`/honeymoon/${d.slug}`}>
+                      {d.name}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
-          <div>
-            <span className="cap gold">Browse overseas</span>
-            <div className="loc">
-              {overseas.map((d) => (
-                <Link key={d.slug} href={`/honeymoon/${d.slug}`}>
-                  {d.name}
-                </Link>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
+        </section>
+      ) : null}
 
       {/* Planning form */}
       <section className="plan" id="plan">

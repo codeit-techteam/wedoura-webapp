@@ -4,9 +4,13 @@
  */
 import { permanentRedirect } from "next/navigation";
 import type {
+  HoneymoonSitemap,
   Category,
   CategorySlug,
   City,
+  Destination,
+  Experience,
+  HoneymoonPackage,
   Paged,
   RealWedding,
   VendorDetail,
@@ -82,25 +86,34 @@ const EMPTY_COUNTS: VendorListValue["counts"] = {
   categoryCityPairs: [],
 };
 
-let categoriesCache: Category[] | null = null;
-let citiesCache: City[] | null = null;
+/** Same as the API's own catalogue cache, so a city a vendor just added shows up within minutes. */
+const CATALOGUE_CACHE_MS = 5 * 60 * 1000;
+
+let categoriesCache: { at: number; rows: Category[] } | null = null;
+let citiesCache: { at: number; rows: City[] } | null = null;
+
+function fresh<T>(cache: { at: number; rows: T[] } | null): T[] | null {
+  return cache && Date.now() - cache.at < CATALOGUE_CACHE_MS ? cache.rows : null;
+}
 
 async function loadCategories(): Promise<Category[]> {
-  if (categoriesCache && categoriesCache.length > 0) return categoriesCache;
+  const cached = fresh(categoriesCache);
+  if (cached) return cached;
   const rows = await backendGetSoft<Category[]>("categories", []);
   const mapped = rows.map((c) => ({
     ...c,
     slug: c.slug as CategorySlug,
   }));
-  if (mapped.length > 0) categoriesCache = mapped;
-  return mapped;
+  if (mapped.length > 0) categoriesCache = { at: Date.now(), rows: mapped };
+  return mapped.length > 0 ? mapped : (categoriesCache?.rows ?? []);
 }
 
 async function loadCities(): Promise<City[]> {
-  if (citiesCache && citiesCache.length > 0) return citiesCache;
+  const cached = fresh(citiesCache);
+  if (cached) return cached;
   const rows = await backendGetSoft<City[]>("cities", []);
-  if (rows.length > 0) citiesCache = rows;
-  return rows;
+  if (rows.length > 0) citiesCache = { at: Date.now(), rows };
+  return rows.length > 0 ? rows : (citiesCache?.rows ?? []);
 }
 
 async function vendorCounts(): Promise<VendorListValue["counts"]> {
@@ -292,6 +305,25 @@ export async function remoteListCategoryCityPairs(): Promise<RemoteCategoryCityP
 
 /* Real wedding stories, written in wedoura-admin (GET /v1/real-weddings). */
 
+/** Keep each slugs query under the API's length cap. */
+function slugChunks(slugs: string[]): string[][] {
+  const chunks: string[][] = [];
+  let current: string[] = [];
+  let length = 0;
+  for (const slug of slugs) {
+    const next = length + (current.length ? 1 : 0) + slug.length;
+    if (current.length && next > 3500) {
+      chunks.push(current);
+      current = [];
+      length = 0;
+    }
+    current.push(slug);
+    length += (current.length > 1 ? 1 : 0) + slug.length;
+  }
+  if (current.length) chunks.push(current);
+  return chunks;
+}
+
 export async function remoteListWeddings(params: {
   city?: string;
   style?: string;
@@ -300,17 +332,28 @@ export async function remoteListWeddings(params: {
   limit?: number;
 }): Promise<Paged<RealWedding>> {
   const page = Math.max(1, params.page ?? 1);
-  return backendGetSoft<Paged<RealWedding>>(
-    "real-weddings",
-    { items: [], total: 0, page, pageCount: 0 },
-    {
-      city: params.city,
-      style: params.style,
-      slugs: params.slugs?.join(","),
-      page,
-      limit: params.limit ?? 50,
-    },
-  );
+  const empty = { items: [], total: 0, page, pageCount: 0 };
+  if (params.slugs && params.slugs.length > 0) {
+    const items: RealWedding[] = [];
+    for (const chunk of slugChunks(params.slugs)) {
+      const result = await backendGetSoft<Paged<RealWedding>>("real-weddings", empty, {
+        slugs: chunk.join(","),
+        limit: chunk.length,
+      });
+      items.push(...result.items);
+    }
+    const bySlug = new Map(items.map((item) => [item.slug, item]));
+    const ordered = params.slugs
+      .map((slug) => bySlug.get(slug))
+      .filter((item): item is RealWedding => Boolean(item));
+    return { items: ordered, total: ordered.length, page: 1, pageCount: 1 };
+  }
+  return backendGetSoft<Paged<RealWedding>>("real-weddings", empty, {
+    city: params.city,
+    style: params.style,
+    page,
+    limit: params.limit ?? 50,
+  });
 }
 
 export async function remoteGetWedding(slug: string): Promise<RealWedding | undefined> {
@@ -328,8 +371,86 @@ export async function remoteListWeddingStyles(): Promise<string[]> {
   return backendGetSoft<string[]>("real-weddings/styles", []);
 }
 
+export async function remoteListWeddingCitySlugs(): Promise<string[]> {
+  try {
+    return await backendGet<string[]>("real-weddings/cities");
+  } catch (err) {
+    // Older deploys treat "cities" as a story slug (404 story_not_found).
+    if (err instanceof BackendHttpError && err.status === 404) {
+      console.warn("[api] GET real-weddings/cities is not available yet.");
+      return [];
+    }
+    throw err;
+  }
+}
+
+/* Honeymoon content (HNY-01…HNY-05): written in wedoura-admin, published only. */
+
+const EMPTY_PAGE = { items: [], total: 0, page: 1, pageCount: 0 };
+
+async function getOrUndefined<T>(path: string, notFoundCode: string): Promise<T | undefined> {
+  try {
+    return await backendGet<T>(path);
+  } catch (err) {
+    if (err instanceof BackendHttpError && (err.status === 404 || err.code === notFoundCode)) return undefined;
+    throw err;
+  }
+}
+
+export async function remoteListDestinations(): Promise<Destination[]> {
+  return (await backendGetSoft<Paged<Destination>>("honeymoon/destinations", EMPTY_PAGE)).items;
+}
+
+export async function remoteGetDestination(slug: string): Promise<Destination | undefined> {
+  return getOrUndefined(`honeymoon/destinations/${encodeURIComponent(slug)}`, "destination_not_found");
+}
+
+export async function remoteListExperiences(mood?: string): Promise<Experience[]> {
+  return (await backendGetSoft<Paged<Experience>>("honeymoon/experiences", EMPTY_PAGE, { mood })).items;
+}
+
+export async function remoteGetExperience(slug: string): Promise<Experience | undefined> {
+  return getOrUndefined(`honeymoon/experiences/${encodeURIComponent(slug)}`, "experience_not_found");
+}
+
+export async function remoteListPackages(params: { mood?: string; destination?: string }): Promise<HoneymoonPackage[]> {
+  return (
+    await backendGetSoft<Paged<HoneymoonPackage>>("honeymoon/packages", EMPTY_PAGE, {
+      mood: params.mood,
+      destination: params.destination,
+    })
+  ).items;
+}
+
+/** GET /v1/honeymoon/stays — published hotels with honeymoon details. */
+export async function remoteListStays(params: { mood?: string; limit?: number }): Promise<VendorSummary[]> {
+  try {
+    return (
+      await backendGetSoft<Paged<VendorSummary>>("honeymoon/stays", EMPTY_PAGE, {
+        mood: params.mood,
+        limit: params.limit,
+      })
+    ).items;
+  } catch (err) {
+    // Older deploys do not have this route yet ("Cannot GET /v1/honeymoon/stays").
+    if (err instanceof BackendHttpError && err.status === 404) {
+      console.warn("[api] GET honeymoon/stays is not available yet.");
+      return [];
+    }
+    throw err;
+  }
+}
+
+export async function remoteGetPackage(slug: string): Promise<HoneymoonPackage | undefined> {
+  return getOrUndefined(`honeymoon/packages/${encodeURIComponent(slug)}`, "package_not_found");
+}
+
 export async function remoteListSitemapVendors(): Promise<
   { slug: string; category: string; updatedAt: string }[]
 > {
   return backendGetSoft("sitemap/vendors", []);
+}
+
+export async function remoteListHoneymoonSitemap(): Promise<HoneymoonSitemap> {
+  return backendGetSoft<HoneymoonSitemap>("sitemap/honeymoon", { destinations: [], packages: [] });
 }

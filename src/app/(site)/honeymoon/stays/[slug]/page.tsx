@@ -11,11 +11,16 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { SaveButton } from "@/components/ui/SaveButton";
 import type { Photo as PhotoType } from "@/data/types";
 import { getStay, listStays } from "@/lib/api";
+import { isRemoteApi } from "@/lib/api-config";
 import { formatINR, formatPrice } from "@/lib/format";
 import { vendorSchema } from "@/lib/schema";
 import { pageMeta } from "@/lib/seo";
 
+export const dynamic = "force-dynamic";
+
 export async function generateStaticParams() {
+  // Live stays come from the API at request time.
+  if (isRemoteApi()) return [];
   const stays = await listStays();
   return stays.map((stay) => ({ slug: stay.slug }));
 }

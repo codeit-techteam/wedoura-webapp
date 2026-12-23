@@ -20,6 +20,7 @@ import {
   SOULMATES_DEMO_PASSWORD,
 } from "@/lib/couple-auth";
 import { mergeSavedIntoAccount } from "@/lib/saved";
+import { HELP_LINK } from "@/lib/site-config";
 import { vendorForgotPasswordRemote } from "@/lib/vendor-auth-client";
 
 function safeNext(raw: string | null): string {
@@ -210,8 +211,8 @@ export function CoupleLoginClient({
                 A wedding professional? <Link href="/vendor/login">Vendor login</Link>
                 {" · "}
                 Need help?{" "}
-                <a href="https://wa.me/910000000000" rel="noreferrer">
-                  WhatsApp us
+                <a href={HELP_LINK.href} rel="noreferrer">
+                  {HELP_LINK.label}
                 </a>
               </p>
             </>

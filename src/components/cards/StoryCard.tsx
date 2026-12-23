@@ -53,7 +53,7 @@ export function StoryCard({ wedding, cityName, sizes, variant = "large", classNa
           </div>
         </div>
       </Link>
-      <StoryCardActions slug={wedding.slug} title={wedding.title} likeCount={wedding.likeCount} />
+      <StoryCardActions slug={wedding.slug} title={wedding.title} />
     </div>
   );
 }

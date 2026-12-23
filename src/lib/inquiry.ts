@@ -1,5 +1,6 @@
 import type {
   Inquiry,
+  InquiryBooking,
   InquiryCloseReason,
   InquirySource,
   InquiryStatus,
@@ -66,6 +67,7 @@ export function normalizeInquiry(raw: Partial<Inquiry> & Record<string, unknown>
     budget: typeof raw.budget === "string" ? raw.budget : undefined,
     message: String(raw.message ?? ""),
     collection: typeof raw.collection === "string" ? raw.collection : undefined,
+    booking: readBooking(raw.booking),
     source,
     status,
     closeReason:
@@ -80,6 +82,47 @@ export function normalizeInquiry(raw: Partial<Inquiry> & Record<string, unknown>
     createdAt,
     updatedAt,
   };
+}
+
+function readBooking(raw: unknown): InquiryBooking | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const b = raw as Record<string, unknown>;
+  const str = (v: unknown) => (typeof v === "string" && v.trim() ? v : undefined);
+  const out: InquiryBooking = {
+    checkIn: str(b.checkIn),
+    checkOut: str(b.checkOut),
+    arrival: str(b.arrival),
+    guests: typeof b.guests === "number" ? b.guests : undefined,
+    room: str(b.room),
+    moments: Array.isArray(b.moments) ? b.moments.filter((m): m is string => typeof m === "string") : undefined,
+    requests: str(b.requests),
+  };
+  const kept = Object.fromEntries(
+    Object.entries(out).filter(([, v]) => v !== undefined && !(Array.isArray(v) && v.length === 0)),
+  ) as InquiryBooking;
+  return Object.keys(kept).length ? kept : undefined;
+}
+
+function dayLabel(iso: string): string {
+  const d = new Date(`${iso}T00:00:00`);
+  return Number.isNaN(d.getTime())
+    ? iso
+    : d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** "Request to book" details as label/value rows for the inbox. */
+export function bookingLines(booking: InquiryBooking | undefined): { label: string; value: string }[] {
+  if (!booking) return [];
+  const lines: { label: string; value: string }[] = [];
+  if (booking.checkIn && booking.checkOut) {
+    lines.push({ label: "Stay", value: `${dayLabel(booking.checkIn)} to ${dayLabel(booking.checkOut)}` });
+  }
+  if (booking.arrival) lines.push({ label: "Arrival", value: dayLabel(booking.arrival) });
+  if (booking.guests) lines.push({ label: "Guests", value: String(booking.guests) });
+  if (booking.room) lines.push({ label: "Room", value: booking.room });
+  if (booking.moments?.length) lines.push({ label: "Moments", value: booking.moments.join(", ") });
+  if (booking.requests) lines.push({ label: "Special requests", value: booking.requests });
+  return lines;
 }
 
 /** Wedding date / month line for lists and WhatsApp prefill. */

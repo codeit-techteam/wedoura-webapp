@@ -1,11 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import {
-  ageFromDob,
-  publicDisplayName,
-  type SoulmateIntroView,
-} from "@/lib/soulmates-api";
+import { useMemberPhotoUrls } from "@/components/soulmates/useMemberPhotoUrls";
+import type { SoulmateIntroView } from "@/lib/soulmates-api";
 import { TINTS } from "@/components/soulmates/soulmates-create-constants";
 
 type Props = {
@@ -17,30 +14,38 @@ type Props = {
 };
 
 export function IntroductionCard({ view, badge, onInterested, onNotForMe, busy }: Props) {
-  const { profile, mutual, myResponse, theirResponse } = view;
-  const name = publicDisplayName(profile);
-  const age = ageFromDob(profile.basics.dateOfBirth);
-  const tint = TINTS[(profile.basics.firstName.charCodeAt(0) || 0) % 4]!;
-  const initial = (profile.basics.firstName[0] || "W").toUpperCase();
+  const { profile, myResponse, theirResponse } = view;
+  const mutual = view.status === "mutual";
+  const photoUrls = useMemberPhotoUrls(profile.photos);
+  const tint = TINTS[(profile.firstName.charCodeAt(0) || 0) % 4]!;
+  const initial = (profile.firstName[0] || "W").toUpperCase();
+  const photo = photoUrls[0];
 
   return (
     <article className="border border-line bg-white">
       <div
         className="relative flex aspect-[4/4.4] items-center justify-center overflow-hidden"
-        style={{ background: tint[0], color: tint[1] }}
+        style={photo ? undefined : { background: tint[0], color: tint[1] }}
       >
-        <span className="absolute top-0 left-0 bg-white px-3 py-2 font-sans text-[10.5px] font-medium tracking-[0.18em] text-[#A39C8F] uppercase">
+        <span className="absolute top-0 left-0 z-[2] bg-white px-3 py-2 font-sans text-[10.5px] font-medium tracking-[0.18em] text-[#A39C8F] uppercase">
           {mutual ? "✓ Mutual" : theirResponse === "interested" ? "Interested in you" : "Introduction"}
         </span>
-        <span
-          className="font-[family-name:var(--font-bodoni,Bodoni_Moda,serif)] text-[clamp(5rem,12vw,7.5rem)] italic leading-none"
-          style={{ fontFamily: '"Bodoni Moda", Didot, serif' }}
-        >
-          {initial}
-        </span>
-        <span className="absolute inset-x-0 bottom-5 flex items-center justify-center gap-2 font-sans text-[10.5px] font-medium tracking-[0.18em] uppercase">
-          Photo shared after mutual interest
-        </span>
+        {photo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={photo} alt="" className="absolute inset-0 size-full object-cover" />
+        ) : (
+          <>
+            <span
+              className="text-[clamp(5rem,12vw,7.5rem)] italic leading-none"
+              style={{ fontFamily: '"Bodoni Moda", Didot, serif' }}
+            >
+              {initial}
+            </span>
+            <span className="absolute inset-x-0 bottom-5 flex items-center justify-center gap-2 font-sans text-[10.5px] font-medium tracking-[0.18em] uppercase">
+              Photo shared after mutual interest
+            </span>
+          </>
+        )}
       </div>
       <div className="p-6">
         {badge ? (
@@ -49,11 +54,11 @@ export function IntroductionCard({ view, badge, onInterested, onNotForMe, busy }
           </p>
         ) : null}
         <h3 className="mt-1 font-serif text-[1.75rem] leading-tight text-ink">
-          {name}
-          {age ? <span className="text-mute">, {age}</span> : null}
+          {profile.displayName}
+          {profile.age ? <span className="text-mute">, {profile.age}</span> : null}
         </h3>
         <p className="mt-1 font-sans text-[11px] tracking-[0.2em] text-gold-deep uppercase">
-          {[profile.basics.city, profile.work.profession].filter(Boolean).join(" · ")}
+          {[profile.city, profile.profession].filter(Boolean).join(" · ")}
         </p>
         {profile.about.text ? (
           <p className="mt-3 line-clamp-3 text-[17px] leading-relaxed text-mute">
@@ -67,7 +72,7 @@ export function IntroductionCard({ view, badge, onInterested, onNotForMe, busy }
           >
             View profile
           </Link>
-          {myResponse === "pending" && view.introduction.status === "pending" ? (
+          {myResponse === "pending" && view.status === "pending" ? (
             <>
               <button
                 type="button"

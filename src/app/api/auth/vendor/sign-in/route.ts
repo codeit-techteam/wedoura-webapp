@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isRemoteApi } from "@/lib/api-config";
 import { backendPost, visitorIpFromRequest } from "@/lib/backend";
-import { VENDOR_SESSION_COOKIE, vendorSessionCookieOptions } from "@/lib/vendor-session";
+import { setSessionCookies } from "@/lib/vendor-session";
 
 type SignInValue = {
   sessionCookie: string;
@@ -48,10 +48,6 @@ export async function POST(request: Request) {
     ok: true,
     value: { account: result.value.account },
   });
-  response.cookies.set(
-    VENDOR_SESSION_COOKIE,
-    result.value.sessionCookie,
-    vendorSessionCookieOptions(keepSignedIn, result.value.expiresInSeconds),
-  );
+  setSessionCookies(response, result.value.sessionCookie, keepSignedIn, result.value.expiresInSeconds);
   return response;
 }

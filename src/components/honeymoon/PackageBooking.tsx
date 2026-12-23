@@ -104,6 +104,12 @@ export function PackageBooking({ pkg, moments, children }: Props) {
           collection: chosen?.name,
           message: lines.join("\n"),
           source: "package_book",
+          booking: {
+            arrival,
+            guests: 2,
+            moments: pickedMoments.map((m) => m.name),
+            requests: requests.trim() || undefined,
+          },
           coupleEmail: getCoupleEmail() ?? undefined,
         })
       : await submitPlanningRequest({
@@ -192,23 +198,31 @@ export function PackageBooking({ pkg, moments, children }: Props) {
               {arrival && `${niceDate(arrival)} · `}
               {chosen?.name} collection
               {pickedMoments.length > 0 && ` · ${pickedMoments.length} ${pickedMoments.length === 1 ? "moment" : "moments"}`}
-              . You’ll hear back on WhatsApp at +91 {phone.replace(/\D/g, "").slice(0, 10)}.
+              . We’ll reply on WhatsApp at +91 {phone.replace(/\D/g, "").slice(0, 10)}.
             </p>
             <div className="dnext">
               <div>
                 <b>1</b>
-                <h3>Confirmation on WhatsApp</h3>
-                <p>Your request and trip outline arrive in a few minutes.</p>
+                <h3>We have your request</h3>
+                <p>
+                  {pkg.vendorSlug
+                    ? "The agency has the dates, collection and moments you chose."
+                    : "Our team has the dates, collection and moments you chose."}
+                </p>
               </div>
               <div>
                 <b>2</b>
-                <h3>Your planner calls</h3>
+                <h3>{pkg.vendorSlug ? "Your planner calls" : "Our team replies"}</h3>
                 <p>Within a day, to fine-tune the days and the moments you added.</p>
               </div>
               <div>
                 <b>3</b>
                 <h3>You confirm directly</h3>
-                <p>Booking and payment happen with the agency — nothing is charged here.</p>
+                <p>
+                  {pkg.vendorSlug
+                    ? "Booking and payment happen with the agency — nothing is charged here."
+                    : "Booking and payment happen with the hotel or agency — nothing is charged here."}
+                </p>
               </div>
             </div>
             <p>
@@ -327,6 +341,7 @@ export function PackageBooking({ pkg, moments, children }: Props) {
                   <input
                     placeholder="Jain meals, anniversary surprise, extra night…"
                     value={requests}
+                    maxLength={1000}
                     onChange={(e) => setRequests(e.target.value)}
                   />
                 </label>

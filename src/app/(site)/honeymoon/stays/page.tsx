@@ -49,7 +49,7 @@ export default async function HoneymoonStaysPage({ searchParams }: PageProps<"/h
         </div>
       ) : (
         <p className="vempty">
-          No stays match that mood yet.{" "}
+          No stays{mood ? " match that mood" : ""} yet.{" "}
           <Link className="lnk" href="/honeymoon/stays">
             See every stay
           </Link>

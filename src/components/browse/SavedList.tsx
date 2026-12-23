@@ -38,7 +38,9 @@ export function SavedList({ cityNames }: Props) {
     fetch(`/api/vendors/by-slugs?slugs=${encodeURIComponent(vendorKey)}`, { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
       .then((data: { vendors: VendorSummary[] }) => setVendorData({ key: vendorKey, items: data.vendors }))
-      .catch(() => {});
+      .catch(() => {
+        if (!controller.signal.aborted) setVendorData({ key: vendorKey, items: [] });
+      });
     return () => controller.abort();
   }, [vendorKey]);
 
@@ -48,7 +50,9 @@ export function SavedList({ cityNames }: Props) {
     fetch(`/api/weddings/by-slugs?slugs=${encodeURIComponent(storyKey)}`, { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
       .then((data: { weddings: RealWedding[] }) => setStoryData({ key: storyKey, items: data.weddings }))
-      .catch(() => {});
+      .catch(() => {
+        if (!controller.signal.aborted) setStoryData({ key: storyKey, items: [] });
+      });
     return () => controller.abort();
   }, [storyKey]);
 

@@ -1,5 +1,3 @@
-"use client";
-
 import type { PlanningRequest, SoulmatesWaitlist } from "@/data/types";
 
 const KEY = "wedoura:journey";
@@ -25,6 +23,7 @@ function readStore(): JourneyStore {
 }
 
 function writeStore(store: JourneyStore) {
+  if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(KEY, JSON.stringify(store));
   } catch {
@@ -45,6 +44,7 @@ export interface PlanningRequestInput {
   /** Honeymoon planning: travel month (YYYY-MM) and mood. */
   weddingMonth?: string;
   mood?: string;
+  moments?: string[];
   note?: string;
 }
 
@@ -59,6 +59,7 @@ export function createPlanningRequest(input: PlanningRequestInput): PlanningRequ
     budget: input.budget,
     weddingMonth: input.weddingMonth,
     mood: input.mood,
+    moments: input.moments?.length ? input.moments : undefined,
     note: input.note,
     createdAt: new Date().toISOString(),
   };
