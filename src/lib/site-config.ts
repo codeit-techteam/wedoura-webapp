@@ -14,12 +14,21 @@ export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:30
 /** Shown on /contact and in structured data. */
 export const SITE_EMAIL = "hello@wedoura.com";
 
-/** Placeholder handles until the client confirms theirs; set to "" to hide
- *  a network everywhere (footer, structured data). */
+/** The team's WhatsApp in international digits (e.g. 919876543210). Empty until the client
+ *  confirms it; help links then use SITE_EMAIL instead. */
+export const SITE_WHATSAPP = "";
+
+export const HELP_LINK = SITE_WHATSAPP
+  ? { href: `https://wa.me/${SITE_WHATSAPP}`, label: "WhatsApp us" }
+  : { href: `mailto:${SITE_EMAIL}`, label: "Email us" };
+
+/** Empty until the client confirms the Wedoura profile links (for example
+ *  "https://www.instagram.com/wedoura"); an empty entry is hidden everywhere
+ *  (footer, structured data). */
 export const SOCIALS: { label: string; href: string }[] = [
-  { label: "Instagram", href: "https://instagram.com" },
-  { label: "Pinterest", href: "https://pinterest.com" },
-  { label: "YouTube", href: "https://youtube.com" },
+  { label: "Instagram", href: "" },
+  { label: "Pinterest", href: "" },
+  { label: "YouTube", href: "" },
 ].filter((s) => s.href !== "");
 
 export const absoluteUrl = (path: string) => new URL(path, SITE_URL).toString();

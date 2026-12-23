@@ -105,6 +105,7 @@ export function useListingAutosave(onDiscard?: () => void) {
   const { setDirty, setStatus, setError, registerControllers } = useDirty();
   const [status, setLocalStatus] = useState<SaveStatus>("idle");
   const [error, setLocalError] = useState<string | undefined>(undefined);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const queue = useRef<Partial<VendorListing>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -131,9 +132,11 @@ export function useListingAutosave(onDiscard?: () => void) {
     if (result.ok) {
       syncStatus("saved");
       setDirty(false);
+      setFieldErrors({});
     } else {
       queue.current = { ...patch, ...queue.current };
       syncStatus("error", result.error);
+      setFieldErrors(result.fields ?? {});
     }
   }, [setDirty, syncStatus]);
 
@@ -144,6 +147,7 @@ export function useListingAutosave(onDiscard?: () => void) {
     }
     queue.current = {};
     setDirty(false);
+    setFieldErrors({});
     syncStatus("idle");
     onDiscard?.();
   }, [onDiscard, setDirty, syncStatus]);
@@ -170,7 +174,7 @@ export function useListingAutosave(onDiscard?: () => void) {
     };
   }, [flush]);
 
-  return { status, error, schedule, flush, discard };
+  return { status, error, fieldErrors, schedule, flush, discard };
 }
 
 /** Top-bar / chip save indicator. */

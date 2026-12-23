@@ -5,8 +5,13 @@ import { useSearchParams } from "next/navigation";
 import { LoginCard } from "@/components/auth/LoginCard";
 import { LoginShell } from "@/components/auth/LoginShell";
 import { DEMO_EMAIL, DEMO_PASSWORD } from "@/lib/demo-credentials";
+import { HELP_LINK } from "@/lib/site-config";
 import { login } from "@/lib/vendor-api";
-import { vendorForgotPasswordRemote, vendorSignInRemote } from "@/lib/vendor-auth-client";
+import {
+  vendorForgotPasswordRemote,
+  vendorGoogleRemote,
+  vendorSignInRemote,
+} from "@/lib/vendor-auth-client";
 
 function loginHint(code?: string) {
   if (code === "no_account") {
@@ -38,7 +43,13 @@ function safeNext(raw: string | null): string {
   return raw;
 }
 
-export function VendorLoginClient({ remote }: { remote: boolean }) {
+export function VendorLoginClient({
+  remote,
+  googleClientId = null,
+}: {
+  remote: boolean;
+  googleClientId?: string | null;
+}) {
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
 
@@ -61,7 +72,8 @@ export function VendorLoginClient({ remote }: { remote: boolean }) {
         demoHint={remote ? "" : `Demo: ${DEMO_EMAIL} / ${DEMO_PASSWORD}`}
         successMessage="Taking you to your dashboard…"
         redirectTo={next}
-        showGoogle={!remote}
+        showGoogle={!remote || Boolean(googleClientId)}
+        googleClientId={remote ? googleClientId : null}
         onForgot={
           remote
             ? async (email) => {
@@ -79,12 +91,17 @@ export function VendorLoginClient({ remote }: { remote: boolean }) {
           if (!result.ok) {
             return { ok: false, error: result.error, hint: loginHint(result.code) };
           }
-          if (result.value.account.status === "approved") {
-            await login(DEMO_EMAIL, DEMO_PASSWORD);
-          }
           return { ok: true, redirectTo: next };
         }}
-        onGoogle={async () => {
+        onGoogle={async (credential, keepSignedIn) => {
+          if (remote) {
+            if (!credential) return { ok: false, error: "Google sign-in did not work. Please try again." };
+            const result = await vendorGoogleRemote(credential, keepSignedIn);
+            if (!result.ok) {
+              return { ok: false, error: result.error, hint: loginHint(result.code) };
+            }
+            return { ok: true };
+          }
           const result = await login(DEMO_EMAIL, DEMO_PASSWORD);
           return result.ok ? { ok: true } : { ok: false, error: result.error };
         }}
@@ -97,8 +114,8 @@ export function VendorLoginClient({ remote }: { remote: boolean }) {
               Planning your own wedding? <Link href="/login">Couple login</Link>
               {" · "}
               Need help?{" "}
-              <a href="https://wa.me/910000000000" rel="noreferrer">
-                WhatsApp our vendor team
+              <a href={HELP_LINK.href} rel="noreferrer">
+                {HELP_LINK.label}
               </a>
             </p>
           </>

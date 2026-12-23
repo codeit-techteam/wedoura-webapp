@@ -23,12 +23,12 @@ export function PackageActionBar({ name, fromPrice }: Props) {
   }, []);
 
   return (
-    <div className={`hbar${on ? " on" : ""}`} aria-hidden={!on}>
+    <div className={`hbar${on ? " on" : ""}`} aria-hidden={!on} inert={!on ? true : undefined}>
       <div>
         <span>{name}</span>
         {fromPrice !== undefined ? <b>From {formatINR(fromPrice)}</b> : <b>On request</b>}
       </div>
-      <a className="btn" href="#enquire">
+      <a className="btn" href="#enquire" tabIndex={on ? 0 : -1}>
         Request to book
       </a>
     </div>

@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { SoulmatesAuthGate } from "@/components/soulmates/SoulmatesAuthGate";
 import { SoulmateProfileView } from "@/components/soulmates/SoulmateProfileView";
 import { Container } from "@/components/ui/Container";
-import { ownPreviewProfile, useMySoulmateProfile } from "@/lib/soulmates-api";
+import { isVerifiedStatus, ownPreviewProfile, useMySoulmateProfile } from "@/lib/soulmates-api";
 
 function Preview() {
   const profile = useMySoulmateProfile();
@@ -33,8 +33,15 @@ function Preview() {
         >
           ← Soulmates
         </Link>
+        {profile?.photos.some((p) => p.status === "pending") ? (
+          <p className="mt-6 text-body text-mute">Photos waiting for our review are not shown to anyone yet.</p>
+        ) : null}
         <div className="mt-8">
-          <SoulmateProfileView profile={asMember} preview />
+          <SoulmateProfileView
+            profile={asMember}
+            preview
+            unverified={!profile || !isVerifiedStatus(profile.status)}
+          />
         </div>
       </Container>
     </main>

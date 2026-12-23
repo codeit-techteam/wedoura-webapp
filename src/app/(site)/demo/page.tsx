@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { MaskedHeading } from "@/components/motion/MaskedHeading";
 import { DemoPanel } from "@/components/profile/DemoPanel";
 import { Container } from "@/components/ui/Container";
+import { isRemoteApi } from "@/lib/api-config";
 
 // Demo-only; linked from nowhere and kept out of search engines.
 export const metadata: Metadata = {
@@ -11,6 +13,8 @@ export const metadata: Metadata = {
 };
 
 export default function DemoPage() {
+  // The real admin app takes over once the site runs on the API.
+  if (isRemoteApi()) notFound();
   return (
     <main className="pb-section-sm">
       <Container className="pt-10 md:pt-16">

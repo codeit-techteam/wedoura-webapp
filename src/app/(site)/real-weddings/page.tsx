@@ -8,7 +8,7 @@ import { Reveal } from "@/components/motion/Reveal";
 import { Container } from "@/components/ui/Container";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Label } from "@/components/ui/Label";
-import { listCitiesWithCounts, listWeddings, listWeddingStyles } from "@/lib/api";
+import { listAllCities, listWeddingCities, listWeddings, listWeddingStyles } from "@/lib/api";
 import { patchedHref, pickParams } from "@/lib/url";
 import { pageMeta } from "@/lib/seo";
 
@@ -26,13 +26,14 @@ export default async function RealWeddingsPage({ searchParams }: PageProps<"/rea
   const shown = Math.max(PAGE, Number.parseInt(params.show ?? "", 10) || PAGE);
   // listWeddings sorts the featured story first, so one extra row covers the
   // cover-story slot; the grid never refetches the whole dataset.
-  const [coverPage, filtered, styles, cities] = await Promise.all([
+  const [coverPage, filtered, styles, cities, allCities] = await Promise.all([
     listWeddings({ page: 1, limit: 1 }),
     listWeddings({ style: params.style, city: params.city, page: 1, limit: shown + 1 }),
     listWeddingStyles(),
-    listCitiesWithCounts(),
+    listWeddingCities(),
+    listAllCities(),
   ]);
-  const cityNames = Object.fromEntries(cities.map((c) => [c.slug, c.name]));
+  const cityNames = Object.fromEntries(allCities.map((c) => [c.slug, c.name]));
   const featured = coverPage.items[0];
   const rest = filtered.items.filter((w) => w.slug !== featured?.slug);
   const visible = rest.slice(0, shown);

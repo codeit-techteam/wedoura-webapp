@@ -20,10 +20,8 @@ const root = path.resolve(__dirname, "..");
 const publicDir = path.join(root, "public");
 
 function exportStory(wedding: RealWedding) {
-  const { likeCount: _likeCount, ...content } = wedding;
-  void _likeCount;
   return {
-    ...content,
+    ...wedding,
     chapters: wedding.chapters.map(({ photos, figures, ...chapter }) => ({
       ...chapter,
       figures: figures ?? photos.map((photo) => ({ photo })),

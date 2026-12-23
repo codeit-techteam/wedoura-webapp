@@ -643,7 +643,7 @@ export function RealWeddingStory({ wedding, cityName }: Props) {
           Share a recent wedding and the team behind it. Selected stories are published in Real Weddings, with every
           vendor credited and linked.
         </p>
-        <Link href="/contact">Submit a wedding</Link>
+        <Link href="/vendor-studio/weddings">Submit a wedding</Link>
       </section>
 
       <Lightbox slides={lightboxSlides} index={lightboxIndex} onClose={() => setLightboxIndex(null)} onIndex={setLightboxIndex} />

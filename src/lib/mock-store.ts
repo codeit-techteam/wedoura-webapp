@@ -135,6 +135,7 @@ function parse(raw: string | null): MockDb {
 }
 
 function getSnapshot(): MockDb {
+  if (typeof window === "undefined") return SEED;
   let raw: string | null = null;
   try {
     raw = window.localStorage.getItem(KEY);
@@ -169,6 +170,7 @@ export function readDb(): MockDb {
 /** Imperative write; notifies every subscribed screen. Returns false when
  *  the write failed (private mode, quota) so saves can surface an error. */
 export function writeDb(next: MockDb): boolean {
+  if (typeof window === "undefined") return false;
   let ok = true;
   try {
     window.localStorage.setItem(KEY, JSON.stringify(next));

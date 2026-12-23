@@ -107,7 +107,6 @@ describe.each(HIDDEN_STATUSES)("a %s listing", (status) => {
       date: "2026-01-01",
       excerpt: "x",
       cover: photos.p24,
-      likeCount: 12,
       style: "Palace",
       chapters: [],
       credits: [

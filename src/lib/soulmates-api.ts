@@ -231,6 +231,7 @@ const REMOTE_EMPTY: RemoteState = {
 const EMPTY_INTROS: SoulmateIntroductions = {
   thisWeek: [],
   interestedInMe: [],
+  waitingForThem: [],
   mutual: [],
   weeklyLimit: MOCK_WEEKLY_LIMIT,
 };
@@ -256,6 +257,9 @@ function soulmatesApi<T>(path: string, init?: { method?: string; body?: unknown 
 }
 
 let loading: Promise<void> | null = null;
+let loadedAt = 0;
+/** Photo links from the API last 60 minutes; reload a little before they expire. */
+const RELOAD_AFTER_MS = 45 * 60 * 1000;
 
 /** Reload the member's own profile and introductions from the API (live site only). */
 export function refreshSoulmates(): Promise<void> {
@@ -271,6 +275,7 @@ export function refreshSoulmates(): Promise<void> {
     }
     const profile = me.value.profile ? fromRemoteOwn(me.value.profile) : null;
     const intros = profile ? await soulmatesApi<SoulmateIntroductions>("me/introductions") : null;
+    loadedAt = Date.now();
     setRemote({
       email,
       loaded: true,
@@ -304,6 +309,22 @@ function useRemoteSoulmates(): RemoteState | null {
   useEffect(() => {
     if (stale) void refreshSoulmates();
   }, [stale]);
+  useEffect(() => {
+    if (!remote) return;
+    const reloadIfOld = () => {
+      if (document.visibilityState === "visible" && loadedAt && Date.now() - loadedAt > RELOAD_AFTER_MS) {
+        void refreshSoulmates();
+      }
+    };
+    const timer = window.setInterval(reloadIfOld, 5 * 60 * 1000);
+    document.addEventListener("visibilitychange", reloadIfOld);
+    window.addEventListener("focus", reloadIfOld);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", reloadIfOld);
+      window.removeEventListener("focus", reloadIfOld);
+    };
+  }, [remote]);
   if (!remote) return null;
   return stale ? REMOTE_EMPTY : state;
 }
@@ -722,15 +743,9 @@ function memberView(
 }
 
 /** The member's own profile as an introduced member reads it, with their own photos shown. */
+/** What a verified member you were introduced to sees before a match: approved photos only, and only if your photo setting allows it. */
 export function ownPreviewProfile(profile: SoulmateProfile): SoulmateMemberProfile {
-  return {
-    ...memberView(profile, profile, false),
-    photos: profile.photos
-      .filter((p) => p.status !== "rejected")
-      .sort((a, b) => a.order - b.order)
-      .map((p) => ({ id: p.id, url: p.url, order: p.order })),
-    photosHidden: false,
-  };
+  return memberView(profile, { ...profile, status: "live" }, false);
 }
 
 function mySideOf(intro: Introduction, mineId: string): "a" | "b" | null {
@@ -761,7 +776,6 @@ function mockIntroView(
   return {
     id: intro.id,
     createdAt: intro.createdAt,
-    ...(intro.note ? { note: intro.note } : {}),
     status: intro.status,
     myResponse: intro.responses[side],
     theirResponse: intro.responses[theirSide] === "interested" ? "interested" : "pending",
@@ -788,8 +802,11 @@ function mockIntroductions(mine: SoulmateProfile | null, db: SoulmatesDb): Soulm
     .filter((i) => i.status === "pending" && i.myResponse === "pending")
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return {
-    thisWeek: unanswered.slice(0, MOCK_WEEKLY_LIMIT),
+    thisWeek: unanswered,
     interestedInMe: unanswered.filter((i) => i.theirResponse === "interested"),
+    waitingForThem: items
+      .filter((i) => i.status === "pending" && i.myResponse === "interested")
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     mutual: items.filter((i) => i.status === "mutual"),
     weeklyLimit: MOCK_WEEKLY_LIMIT,
   };
@@ -802,11 +819,17 @@ function mockSetResponse(
   const mine = mockMine();
   if (!mine) return { ok: false, error: "Please sign in." };
   let saved: Introduction | null = null;
+  let closed = false;
   updateSoulmatesDb((db) => {
     const intro = db.introductions.find((i) => i.id === introductionId);
     if (!intro) return db;
     const side = mySideOf(intro, mine.id);
     if (!side) return db;
+    // Same as the API: nobody can answer once the other side said "not for me".
+    if (response !== "pending" && intro.responses[side === "a" ? "b" : "a"] === "not_for_me") {
+      closed = true;
+      return db;
+    }
     const responses = { ...intro.responses, [side]: response };
     let status: Introduction["status"] = "pending";
     if (responses.a === "interested" && responses.b === "interested") status = "mutual";
@@ -819,6 +842,7 @@ function mockSetResponse(
     };
   });
   const intro = saved as Introduction | null;
+  if (closed) return { ok: false, error: "This profile isn't available." };
   if (!intro) return { ok: false, error: "Introduction not found." };
   const other = readSoulmatesDb().profiles.find((p) => p.id === otherProfileId(intro, mine.id));
   if (!other) return { ok: false, error: "This profile isn't available." };
@@ -946,7 +970,14 @@ async function uploadRemotePhoto(
  */
 async function remoteSave(input: SoulmateProfileInput): Promise<Result<SoulmateProfile>> {
   const { photos, identityUpload, ...fields } = input;
-  const saved = await soulmatesApi<RemoteOwnProfile>("me", { method: "PUT", body: fields });
+  // Emptied optional fields go as "" (the API clears them); undefined would be dropped.
+  const body = {
+    ...fields,
+    basics: { ...fields.basics, community: fields.basics.community ?? "" },
+    work: { ...fields.work, incomeBand: fields.work.incomeBand ?? "" },
+    preferences: { ...fields.preferences, note: fields.preferences.note ?? "" },
+  };
+  const saved = await soulmatesApi<RemoteOwnProfile>("me", { method: "PUT", body });
   if (!saved.ok) return apiFail(saved);
   let profile = fromRemoteOwn(saved.value);
   setRemote({ profile });
@@ -1048,6 +1079,9 @@ export async function submitMySoulmateProfile(opts?: {
   }
   const existing = mockMine();
   if (!existing) return { ok: false, error: "Save your profile before submitting." };
+  if (!existing.photos.some((p) => p.status !== "rejected")) {
+    return { ok: false, error: "Please add at least one photo." };
+  }
   const t = nowIso();
   const next: SoulmateProfile = {
     ...existing,
@@ -1160,6 +1194,9 @@ export async function deleteMySoulmateProfile(): Promise<Result<true>> {
   }
   const mine = mockMine();
   if (!mine) return { ok: false, error: "No profile to delete." };
+  if (mine.status === "suspended") {
+    return { ok: false, error: "Your profile is suspended. Please write to us to delete it." };
+  }
   updateSoulmatesDb((db) => ({
     ...db,
     profiles: db.profiles.filter((p) => p.id !== mine.id),
@@ -1199,10 +1236,63 @@ export function useMutualIntroductions(): SoulmateIntroView[] {
   return useMyIntroductions().mutual;
 }
 
-/** Dot when there are introductions waiting for an answer. */
+/** I said yes; waiting for the other side. */
+export function useWaitingForThem(): SoulmateIntroView[] {
+  return useMyIntroductions().waitingForThem;
+}
+
+/* The member's last visit to their Soulmates home, kept in this browser, so the
+   activity dot lights only for something newer (an introduction, an interest, a match). */
+const SEEN_KEY = "wedoura:soulmates-seen";
+let seenAt: string | null = null;
+const seenListeners = new Set<() => void>();
+
+function readSeenAt(): string {
+  if (seenAt === null) {
+    try {
+      seenAt = window.localStorage.getItem(SEEN_KEY) ?? "";
+    } catch {
+      seenAt = "";
+    }
+  }
+  return seenAt;
+}
+
+function subscribeSeen(listener: () => void) {
+  seenListeners.add(listener);
+  return () => seenListeners.delete(listener);
+}
+
+/** Called by the Soulmates home: everything shown there counts as seen. */
+export function markSoulmatesSeen(at: string) {
+  if (at <= readSeenAt()) return;
+  seenAt = at;
+  try {
+    window.localStorage.setItem(SEEN_KEY, at);
+  } catch {
+    /* private mode: the dot just stays session-only */
+  }
+  for (const listener of seenListeners) listener();
+}
+
+/** Newest introduction, interest or match date across the member's lists. */
+export function latestSoulmatesActivity(intros: SoulmateIntroductions): string {
+  const dates = [
+    intros.latestIntroductionAt,
+    intros.latestInterestAt,
+    ...intros.thisWeek.map((i) => i.createdAt),
+    ...intros.interestedInMe.map((i) => i.theirInterestAt ?? i.createdAt),
+    ...intros.mutual.map((i) => i.mutualAt ?? i.createdAt),
+  ].filter((d): d is string => Boolean(d));
+  return dates.sort().at(-1) ?? "";
+}
+
+/** Dot when something arrived after the member last opened their Soulmates home. */
 export function useSoulmatesActivityDot(): boolean {
   const intros = useMyIntroductions();
-  return intros.thisWeek.length > 0 || intros.interestedInMe.length > 0;
+  const seen = useSyncExternalStore(subscribeSeen, readSeenAt, () => "");
+  const latest = latestSoulmatesActivity(intros);
+  return latest !== "" && latest > seen;
 }
 
 /** POST /soulmates/introductions/{id}/respond */

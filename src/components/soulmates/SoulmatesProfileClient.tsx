@@ -10,6 +10,7 @@ import { Container } from "@/components/ui/Container";
 import {
   blockSoulmateProfile,
   getSoulmateProfileForMember,
+  isVerifiedStatus,
   ownPreviewProfile,
   reportSoulmateProfile,
   respondToIntroduction,
@@ -77,7 +78,11 @@ function ProfileBody({ profileId }: { profileId: string }) {
     return (
       <main className="bg-ivory pb-section-sm">
         <Container className="pt-8">
-          <SoulmateProfileView profile={preview} preview />
+          <SoulmateProfileView
+            profile={preview}
+            preview
+            unverified={!lookup?.preview || !isVerifiedStatus(lookup.profile.status)}
+          />
         </Container>
       </main>
     );
@@ -126,8 +131,9 @@ function ProfileBody({ profileId }: { profileId: string }) {
                 setToast({ message: result.error });
                 return;
               }
+              setView(result.value);
+              // Stays on this page until the toast is closed, so Undo is there to use.
               setToast({ message: "Removed from your introductions.", introId: view.id });
-              window.setTimeout(() => router.push("/soulmates/me"), 1200);
             }}
             onReport={async (reason, note) => {
               const result = await reportSoulmateProfile({
@@ -157,13 +163,21 @@ function ProfileBody({ profileId }: { profileId: string }) {
           onAction={
             toast.introId
               ? async () => {
-                  await undoIntroductionResponse(toast.introId!);
-                  setToast(null);
-                  router.push("/soulmates/me");
+                  const result = await undoIntroductionResponse(toast.introId!);
+                  if (!result.ok) {
+                    setToast({ message: result.error });
+                    return;
+                  }
+                  setView(result.value);
+                  setToast({ message: "Undone. The introduction is back." });
                 }
               : undefined
           }
-          onDismiss={() => setToast(null)}
+          onDismiss={() => {
+            const leave = toast.introId !== undefined;
+            setToast(null);
+            if (leave) router.push("/soulmates/me");
+          }}
         />
       ) : null}
     </main>

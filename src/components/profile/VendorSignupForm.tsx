@@ -354,7 +354,7 @@ export function VendorSignupForm({ categories, cities, previewImage, remote = fa
             </li>
             <li className="border-t border-line pt-5">
               <p className="font-serif text-h3">Couples who are ready</p>
-              <p className="mt-2 text-mute">Verified enquiries with date, city and budget, straight to your WhatsApp.</p>
+              <p className="mt-2 text-mute">Enquiries with the couple&apos;s date, city and WhatsApp number, by email and in your dashboard.</p>
             </li>
           </ul>
           <div className="mt-10 flex flex-wrap items-center gap-6">

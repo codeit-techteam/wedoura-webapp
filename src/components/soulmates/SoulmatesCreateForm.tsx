@@ -209,11 +209,11 @@ function profileToForm(p: SoulmateProfile): FormState {
   };
 }
 
-function firstUnfinishedStep(f: FormState, signedIn: boolean): number {
+function firstUnfinishedStep(f: FormState, signedIn: boolean, hasDocument: boolean): number {
   if (!f.createdFor || !f.consent) return 0;
   if (!signedIn && (!f.accountEmail || f.accountPassword.length < MIN_PASSWORD)) return 0;
-  if (f.createdFor !== "myself" && (!f.creatorName.trim() || f.creatorWhatsapp.replace(/\D/g, "").length < 8))
-    return 0;
+  if (f.createdFor !== "myself" && !f.creatorName.trim()) return 0;
+  if (f.creatorWhatsapp.replace(/\D/g, "").length < 8) return 0;
   if (!f.firstName.trim() || !f.lastName.trim() || !f.gender || !f.city || !f.languages.length) return 1;
   const dob = dobFromParts(f.dobD, f.dobM, f.dobY);
   if (!dob) return 1;
@@ -221,18 +221,25 @@ function firstUnfinishedStep(f: FormState, signedIn: boolean): number {
   if (f.about.trim().length < 40) return 3;
   if (f.ageMin > f.ageMax) return 4;
   const phoneOk = f.phone.replace(/\D/g, "").length >= 10;
-  const idOk =
-    Boolean(f.identity.front && f.identity.consent) ||
-    /* resumed draft may already have a document on the server profile */ false;
-  if (!phoneOk) return 5;
-  if (!idOk && !f.identity.front) return 5;
+  const idOk = hasDocument || Boolean(f.identity.front && f.identity.consent);
+  if (!phoneOk || !idOk || !f.photos.some((p) => p.status !== "rejected")) return 5;
   return 6;
+}
+
+function hasUsableDocument(profile: SoulmateProfile): boolean {
+  return Boolean(profile.identityDocument && profile.identityDocument.status !== "rejected");
 }
 
 function Ic({ path }: { path: string }) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: path }} />
   );
+}
+
+/** Saving here replaces the whole profile and its photos, so a submitted profile
+ *  is never opened in this form; it is managed from /soulmates/me. */
+function fillsHere(profile: SoulmateProfile): boolean {
+  return profile.status === "draft" || profile.status === "changes_requested";
 }
 
 function toggleIn(list: string[], value: string): string[] {
@@ -261,6 +268,7 @@ export function SoulmatesCreateForm({
   const dragIndex = useRef<number | null>(null);
   const profileIdRef = useRef<string>("");
   const [hadDocument, setHadDocument] = useState(false);
+  const [documentRejected, setDocumentRejected] = useState(false);
 
   const signedIn = Boolean(account);
   const dob = dobFromParts(form.dobD, form.dobM, form.dobY);
@@ -277,19 +285,25 @@ export function SoulmatesCreateForm({
     (async () => {
       const existing = await getMySoulmateProfile();
       if (cancelled) return;
-      if (existing && (existing.status === "draft" || existing.status === "changes_requested")) {
+      if (existing && !fillsHere(existing)) {
+        router.replace("/soulmates/me");
+        return;
+      }
+      if (existing) {
         profileIdRef.current = existing.id;
-        setHadDocument(Boolean(existing.identityDocument));
+        const usable = hasUsableDocument(existing);
+        setHadDocument(usable);
+        setDocumentRejected(existing.identityDocument?.status === "rejected");
         const next = profileToForm(existing);
         setForm(next);
-        setStep(firstUnfinishedStep(next, true));
+        setStep(firstUnfinishedStep(next, true, usable));
       }
       setLoaded(true);
     })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     const revoked: string[] = [];
@@ -346,10 +360,12 @@ export function SoulmatesCreateForm({
     const next: Record<string, string> = {};
     if (s === 0) {
       if (!form.createdFor) next.for = "Please choose who this profile is for.";
-      if (form.createdFor && form.createdFor !== "myself") {
-        const digits = form.creatorWhatsapp.replace(/[^\d+]/g, "");
-        if (!form.creatorName.trim() || digits.replace(/\D/g, "").length < 8) {
+      if (form.createdFor) {
+        const waOk = form.creatorWhatsapp.replace(/\D/g, "").length >= 8;
+        if (form.createdFor !== "myself" && (!form.creatorName.trim() || !waOk)) {
           next.cr = "Please add your name and a number we can reach you on.";
+        } else if (!waOk) {
+          next.cr = "Please add the WhatsApp number to share after a match.";
         }
       }
       if (!signedIn) {
@@ -391,6 +407,9 @@ export function SoulmatesCreateForm({
     if (s === 5) {
       const digits = form.phone.replace(/\D/g, "");
       if (digits.length < 10) next.phone = "Please enter a 10-digit mobile number.";
+      if (!form.photos.some((p) => p.status !== "rejected")) {
+        next.photos = "Please add at least one photo. Our team checks it before your profile goes live.";
+      }
       if (!hadDocument) {
         if (!form.identity.front) next.id = "Please upload your identity document.";
         else if (idTypeNeedsBack(form.identity.type) && !form.identity.back) {
@@ -452,6 +471,13 @@ export function SoulmatesCreateForm({
     setBusy(true);
     try {
       if (!(await ensureAccount())) return false;
+      if (!profileIdRef.current) {
+        const existing = await getMySoulmateProfile();
+        if (existing && !fillsHere(existing)) {
+          router.replace("/soulmates/me");
+          return false;
+        }
+      }
 
       const identityUpload =
         form.identity.front && form.identity.consent && form.identity.consentAt
@@ -469,7 +495,7 @@ export function SoulmatesCreateForm({
         creator: {
           name: createdFor === "myself" ? form.firstName.trim() : form.creatorName.trim(),
           relation: forRelation(createdFor),
-          whatsapp: createdFor === "myself" ? form.phone : form.creatorWhatsapp,
+          whatsapp: form.creatorWhatsapp.trim(),
         },
         personConsents: form.consent,
         basics: {
@@ -520,7 +546,8 @@ export function SoulmatesCreateForm({
         return false;
       }
       profileIdRef.current = result.value.id;
-      setHadDocument(Boolean(result.value.identityDocument));
+      setHadDocument(hasUsableDocument(result.value));
+      setDocumentRejected(result.value.identityDocument?.status === "rejected");
       setForm((prev) => ({
         ...prev,
         photos: result.value.photos.map((p) => ({ ...p })),
@@ -816,16 +843,18 @@ export function SoulmatesCreateForm({
                   ) : (
                     <p className="hint">Signed in as {account?.email}</p>
                   )}
-                  {form.createdFor && form.createdFor !== "myself" ? (
+                  {form.createdFor ? (
                     <div className="row2" style={{ marginTop: 12 }}>
-                      <label className="f">
-                        <span>Your name</span>
-                        <input
-                          autoComplete="name"
-                          value={form.creatorName}
-                          onChange={(e) => patch({ creatorName: e.target.value })}
-                        />
-                      </label>
+                      {form.createdFor !== "myself" ? (
+                        <label className="f">
+                          <span>Your name</span>
+                          <input
+                            autoComplete="name"
+                            value={form.creatorName}
+                            onChange={(e) => patch({ creatorName: e.target.value })}
+                          />
+                        </label>
+                      ) : null}
                       <label className="f">
                         <span>Your WhatsApp number</span>
                         <input
@@ -837,6 +866,9 @@ export function SoulmatesCreateForm({
                         />
                       </label>
                     </div>
+                  ) : null}
+                  {form.createdFor ? (
+                    <p className="hint">Shared with a member only when you are both interested.</p>
                   ) : null}
                   <span className="err">{errors.cr ?? ""}</span>
                 </div>
@@ -1452,6 +1484,8 @@ export function SoulmatesCreateForm({
                     <span className="lbl">Identity document</span>
                     {hadDocument && !form.identity.front ? (
                       <p className="hint">Document already on file. Upload again only to replace it.</p>
+                    ) : documentRejected && !form.identity.front ? (
+                      <p className="hint">Your last document was not accepted. Please upload a new one.</p>
                     ) : null}
                     <IdentityDocumentFields
                       value={form.identity}
@@ -1499,7 +1533,7 @@ export function SoulmatesCreateForm({
                       [2, "Education & work", [["Education", [form.education, form.fieldOfStudy].filter(Boolean).join(", ")], ["Profession", form.profession], ["Organisation", `Private${form.organisation ? ` · ${form.organisation}` : ""}`], ["Income", `${form.incomeBand || "Prefer not to say"}${form.incomePrivate ? " · private" : ""}`]]],
                       [3, "About", [["In your words", form.about], ["Family", `${form.familyType}, ${form.familyOutlook.toLowerCase()}`], ["Family can join", form.familyCanJoin ? "Yes" : "No"]]],
                       [4, "Looking for", [["Age", `${form.ageMin} to ${form.ageMax}`], ["Where", form.locations.join(", ") || "Open"], ["What matters", form.values.join(", ") || "—"], ["Also", form.wish]]],
-                      [5, "Photos & privacy", [["Photos", form.photos.length ? `${form.photos.length} added` : "None yet, you can add later"], ["Who sees photos", form.photoVisibility === "mutual" ? "After mutual interest" : "Verified members"], ["Mobile", form.phone ? "On file (team only)" : "Missing"], ["Identity", hadDocument || form.identity.front ? "Uploaded" : "Missing"]]],
+                      [5, "Photos & privacy", [["Photos", form.photos.length ? `${form.photos.length} added` : "Missing"], ["Who sees photos", form.photoVisibility === "mutual" ? "After mutual interest" : "Verified members"], ["Mobile", form.phone ? "On file (team only)" : "Missing"], ["Identity", hadDocument || form.identity.front ? "Uploaded" : "Missing"]]],
                     ] as [number, string, ([string, unknown] | null)[]][]
                   ).map(([go, title, rows]) => (
                     <div className="rv-sec" key={title}>

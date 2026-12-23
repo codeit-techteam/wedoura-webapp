@@ -11,14 +11,18 @@ import { coupleLogout, useCoupleAccount } from "@/lib/couple-auth";
 import { SITE_EMAIL } from "@/lib/site-config";
 import {
   ensureSoulmatesDemoSeed,
+  latestSoulmatesActivity,
+  markSoulmatesSeen,
   publicDisplayName,
   respondToIntroduction,
   setMySoulmateVisibility,
   undoIntroductionResponse,
   useInterestedInMe,
   useMutualIntroductions,
+  useMyIntroductions,
   useMySoulmateProfile,
   useThisWeekIntroductions,
+  useWaitingForThem,
   SOULMATES_DEMO_EMAIL,
 } from "@/lib/soulmates-api";
 import type { SoulmateProfileStatus } from "@/data/types";
@@ -149,7 +153,13 @@ function MeHome() {
   const thisWeek = useThisWeekIntroductions();
   const interested = useInterestedInMe();
   const mutual = useMutualIntroductions();
+  const waiting = useWaitingForThem();
+  const latestActivity = latestSoulmatesActivity(useMyIntroductions());
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (latestActivity) markSoulmatesSeen(latestActivity);
+  }, [latestActivity]);
   const [toast, setToast] = useState<{ message: string; introId?: string } | null>(null);
 
   useEffect(() => {
@@ -198,7 +208,9 @@ function MeHome() {
     );
   }
 
-  const live = profile.status === "live";
+  // Approved members keep their introductions while paused, hidden or back in review.
+  const visible = profile.status === "live" || profile.status === "paused" || profile.status === "hidden";
+  const showIntroductions = visible || thisWeek.length + interested.length + waiting.length + mutual.length > 0;
 
   return (
     <main className="bg-ivory pb-section-sm">
@@ -256,10 +268,10 @@ function MeHome() {
           </Link>
         </nav>
 
-        {live ? (
+        {showIntroductions ? (
           <>
             <section className="mt-14">
-              <Label>This week</Label>
+              <Label>For you</Label>
               <h2 className="mt-3 font-serif text-h3 text-ink">Introductions</h2>
               {thisWeek.length === 0 ? (
                 <p className="mt-5 text-body text-mute">
@@ -294,6 +306,18 @@ function MeHome() {
                       onInterested={() => void respond(view.id, "interested")}
                       onNotForMe={() => void respond(view.id, "not_for_me")}
                     />
+                  ))}
+                </div>
+              </section>
+            ) : null}
+
+            {waiting.length > 0 ? (
+              <section className="mt-14">
+                <Label>You said yes</Label>
+                <h2 className="mt-3 font-serif text-h3 text-ink">Waiting for their answer</h2>
+                <div className="mt-8 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+                  {waiting.map((view) => (
+                    <IntroductionCard key={view.id} view={view} badge="You said yes" />
                   ))}
                 </div>
               </section>

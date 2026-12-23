@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { clearSaved } from "@/lib/saved";
 
 /**
  * Couple / member session. Sample mode is a localStorage mock (demos:
@@ -34,6 +35,8 @@ export type CoupleAccount = {
   notifications: CoupleNotification[];
   /** Live-site account backed by the API session. */
   remote?: boolean;
+  /** False when the login is Google only. Missing on older copies means true. */
+  hasPassword?: boolean;
 };
 
 /** GET /v1/me/couple */
@@ -46,6 +49,7 @@ export type CoupleMe = {
   onboarded: boolean;
   shortlist: string[];
   enquiryCount: number;
+  hasPassword?: boolean;
 };
 
 /** GET /v1/me/couple/enquiries */
@@ -231,6 +235,7 @@ function fromMe(me: CoupleMe): CoupleAccount {
     onboarded: me.onboarded,
     notifications: [],
     remote: true,
+    hasPassword: me.hasPassword !== false,
   };
 }
 
@@ -365,6 +370,8 @@ export async function coupleLogout(): Promise<void> {
     } catch {
       /* local sign-out still happens */
     }
+    // The shortlist lives on the account; leaving it on the device would merge it into the next sign-in.
+    clearSaved();
   }
   write(null);
 }

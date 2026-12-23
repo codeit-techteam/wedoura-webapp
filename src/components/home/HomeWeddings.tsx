@@ -1,5 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
+import { Photo } from "@/components/media/Photo";
 import type { RealWedding } from "@/data/types";
 
 type Props = {
@@ -8,19 +8,6 @@ type Props = {
   /** Extra stories whose covers fill the 6-up strip under the cards. */
   strip?: RealWedding[];
 };
-
-/** Homepage strip images from the client home HTML (`data-k` map). */
-const STRIP_IMAGES = [
-  "/ref/home/image-14.webp",
-  "/ref/home/image-05.webp",
-  "/ref/home/image-17.webp",
-  "/ref/home/image-06.webp",
-  "/ref/home/image-22.webp",
-  "/ref/home/image-09.webp",
-] as const;
-
-/** Featured card covers from the client home HTML when sample covers differ. */
-const FEATURED_COVERS = ["/ref/home/image-01.webp", "/ref/home/image-21.webp"] as const;
 
 function CoupleHeading({ couple, title }: { couple: string; title: string }) {
   const parts = couple.split(/\s*&\s*/).map((p) => p.trim()).filter(Boolean);
@@ -93,18 +80,15 @@ export function HomeWeddings({ weddings, strip = [] }: Props) {
       </div>
 
       <div className="grid gap-[clamp(1.5rem,3vw,3rem)] px-[clamp(1.25rem,5vw,5.5rem)] md:grid-cols-2">
-        {featured.map((story, i) => {
-          const coverSrc = FEATURED_COVERS[i] ?? story.cover.src;
+        {featured.map((story) => {
           return (
             <Link key={story.slug} href={`/real-weddings/${story.slug}`} className="group block">
               <div className="relative aspect-[4/5] overflow-hidden bg-sand">
-                <Image
-                  src={coverSrc}
-                  alt={story.cover.alt || `${story.couple} wedding`}
-                  fill
-                  className="object-cover transition-transform duration-[1.2s] ease-wedoura group-hover:scale-[1.04]"
+                <Photo
+                  photo={{ ...story.cover, alt: story.cover.alt || `${story.couple} wedding` }}
+                  mode="cover"
+                  className="transition-transform duration-[1.2s] ease-wedoura group-hover:scale-[1.04]"
                   sizes="(min-width: 48rem) 45vw, 100vw"
-                  unoptimized
                 />
               </div>
               <div className="max-w-[40rem] pt-[clamp(1.75rem,2.5vw,2.125rem)] pl-2 md:pl-0">
@@ -131,29 +115,25 @@ export function HomeWeddings({ weddings, strip = [] }: Props) {
         })}
       </div>
 
-      <div className="mt-[clamp(1.5rem,3vw,3rem)] grid grid-cols-3 gap-[clamp(0.75rem,1.8vw,1.75rem)] px-[clamp(1.25rem,5vw,5.5rem)] md:grid-cols-6">
-        {STRIP_IMAGES.map((src, i) => {
-          const story = stripItems[i];
-          const href = story ? `/real-weddings/${story.slug}` : "/real-weddings";
-          return (
+      {stripItems.length ? (
+        <div className="mt-[clamp(1.5rem,3vw,3rem)] grid grid-cols-3 gap-[clamp(0.75rem,1.8vw,1.75rem)] px-[clamp(1.25rem,5vw,5.5rem)] md:grid-cols-6">
+          {stripItems.map((story) => (
             <Link
-              key={src}
-              href={href}
+              key={story.slug}
+              href={`/real-weddings/${story.slug}`}
               className="group relative block aspect-[4/5] overflow-hidden bg-sand"
-              aria-label={story ? story.couple || story.title : "Real wedding"}
+              aria-label={story.couple || story.title}
             >
-              <Image
-                src={src}
-                alt=""
-                fill
-                className="object-cover transition-transform duration-[1.2s] ease-wedoura group-hover:scale-[1.04]"
+              <Photo
+                photo={{ ...story.cover, alt: "" }}
+                mode="cover"
+                className="transition-transform duration-[1.2s] ease-wedoura group-hover:scale-[1.04]"
                 sizes="(min-width: 48rem) 15vw, 33vw"
-                unoptimized
               />
             </Link>
-          );
-        })}
-      </div>
+          ))}
+        </div>
+      ) : null}
     </section>
   );
 }

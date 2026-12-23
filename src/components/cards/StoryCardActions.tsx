@@ -4,24 +4,16 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { SaveButton } from "@/components/ui/SaveButton";
 import { cn } from "@/lib/cn";
-import { formatCount } from "@/lib/format-count";
 import { absoluteUrl } from "@/lib/site-config";
-import { toggleWeddingLike, useWeddingLikeCount, useWeddingLiked } from "@/lib/wedding-likes";
 
 type Props = {
   slug: string;
   title: string;
-  likeCount: number;
   className?: string;
 };
 
-/**
- * Moodboard bookmark, public like count, and share (WhatsApp + system share /
- * copy) for real-wedding cards.
- */
-export function StoryCardActions({ slug, title, likeCount: baseCount, className }: Props) {
-  const liked = useWeddingLiked(slug);
-  const count = useWeddingLikeCount(slug, baseCount);
+/** Moodboard bookmark and share (WhatsApp + system share / copy) for real-wedding cards. */
+export function StoryCardActions({ slug, title, className }: Props) {
   const [shareOpen, setShareOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const menuId = useId();
@@ -79,22 +71,6 @@ export function StoryCardActions({ slug, title, likeCount: baseCount, className 
       }}
     >
       <SaveButton slug={slug} name={title} kind="story" className="rounded-full bg-ink/35 p-2 backdrop-blur-sm" />
-
-      <button
-        type="button"
-        onClick={() => toggleWeddingLike(slug)}
-        aria-pressed={liked}
-        aria-label={liked ? `Unlike ${title}` : `Like ${title}`}
-        className={cn(
-          "tap inline-flex min-h-11 items-center gap-1.5 rounded-full bg-ink/35 px-2.5 py-1.5 text-white backdrop-blur-sm transition-chrome",
-          liked ? "opacity-100" : "opacity-90 hover:opacity-100",
-        )}
-      >
-        <Icon name="heart" size={18} className={liked ? "fill-current" : ""} />
-        {count > 0 ? (
-          <span className="font-sans text-[11px] font-medium tracking-wide tabular-nums">{formatCount(count)}</span>
-        ) : null}
-      </button>
 
       <div className="relative">
         <button

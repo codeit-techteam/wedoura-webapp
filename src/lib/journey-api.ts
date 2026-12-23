@@ -23,6 +23,7 @@ function readStore(): JourneyStore {
 }
 
 function writeStore(store: JourneyStore) {
+  if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(KEY, JSON.stringify(store));
   } catch {

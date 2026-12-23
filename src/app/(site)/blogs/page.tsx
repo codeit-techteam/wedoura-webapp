@@ -11,6 +11,7 @@ import { Container } from "@/components/ui/Container";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Label } from "@/components/ui/Label";
 import { listArticleCategories, listArticles } from "@/lib/api";
+import { formatArticleDate } from "@/lib/format";
 import { patchedHref, pickParams } from "@/lib/url";
 import { pageMeta } from "@/lib/seo";
 
@@ -22,8 +23,6 @@ export const metadata: Metadata = pageMeta({
 
 const PAGE = 9;
 const PATHNAME = "/blogs";
-
-const monthYear = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" });
 
 export default async function BlogsPage({ searchParams }: PageProps<"/blogs">) {
   const params = pickParams(await searchParams, ["category", "show"]);
@@ -71,7 +70,10 @@ export default async function BlogsPage({ searchParams }: PageProps<"/blogs">) {
               <div className="flex flex-col justify-center px-6 py-8 md:px-12 md:py-10">
                 <Label>Latest</Label>
                 <p className="mt-3 text-small text-mute">
-                  {monthYear.format(new Date(featured.date))} · {featured.category} · {featured.readMinutes} min read
+                  {formatArticleDate(featured.date, "month")
+                    ? `${formatArticleDate(featured.date, "month")} · `
+                    : ""}
+                  {featured.category} · {featured.readMinutes} min read
                 </p>
                 <h2 className="mt-3 font-serif text-h2 leading-snug transition-colors duration-300 ease-wedoura group-hover:text-mute">
                   {featured.title}

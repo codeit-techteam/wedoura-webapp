@@ -28,6 +28,8 @@ type Props = {
   intro?: SoulmateIntroView;
   /** Own profile preview. */
   preview?: boolean;
+  /** Own preview before the team has verified the profile: no Verified badge. */
+  unverified?: boolean;
   viewer?: SoulmateProfile | null;
   onInterested?: () => void;
   onNotForMe?: () => void;
@@ -40,6 +42,7 @@ export function SoulmateProfileView({
   profile,
   intro,
   preview,
+  unverified,
   viewer,
   onInterested,
   onNotForMe,
@@ -70,9 +73,11 @@ export function SoulmateProfileView({
             className="relative flex aspect-[4/4.6] items-center justify-center overflow-hidden"
             style={photoUrls[0] ? undefined : { background: tint[0], color: tint[1] }}
           >
-            <span className="absolute top-0 left-0 z-[2] bg-white px-3 py-2 font-sans text-[10.5px] font-medium tracking-[0.18em] text-gold-deep uppercase">
-              ✓ Verified
-            </span>
+            {unverified ? null : (
+              <span className="absolute top-0 left-0 z-[2] bg-white px-3 py-2 font-sans text-[10.5px] font-medium tracking-[0.18em] text-gold-deep uppercase">
+                ✓ Verified
+              </span>
+            )}
             {photoUrls[0] ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={photoUrls[0]} alt="" className="absolute inset-0 size-full object-cover" />

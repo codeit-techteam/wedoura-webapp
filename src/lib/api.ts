@@ -531,6 +531,14 @@ export async function listWeddingStyles(): Promise<string[]> {
   return [...new Set(realWeddings.map((w) => w.style))].sort();
 }
 
+/** Cities that have at least one published story (the /real-weddings city filter). */
+export async function listWeddingCities(): Promise<City[]> {
+  const slugs = new Set(
+    isRemoteApi() ? await remote.remoteListWeddingCitySlugs() : realWeddings.map((w) => w.city),
+  );
+  return (await listAllCities()).filter((c) => slugs.has(c.slug));
+}
+
 /* ------------------------------------------------------------ articles */
 
 export interface ArticleListParams {
@@ -552,6 +560,8 @@ export async function listArticles(params: ArticleListParams = {}): Promise<Page
       emptyPage<BlogPost>(params),
     );
   }
+  // The live site never falls back to the sample Journal.
+  if (isRemoteApi()) return emptyPage<BlogPost>(params);
   const all = [...blogPosts]
     .filter((p) => !params.category || p.category.toLowerCase() === params.category.toLowerCase())
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -559,13 +569,17 @@ export async function listArticles(params: ArticleListParams = {}): Promise<Page
 }
 
 export async function getArticle(slug: string): Promise<BlogPost | undefined> {
-  if (isSanityConfigured()) return sanityGetArticle(slug);
+  if (isSanityConfigured()) {
+    return sanitySoft("getArticle", () => sanityGetArticle(slug), undefined);
+  }
+  if (isRemoteApi()) return undefined;
   return blogPosts.find((p) => p.slug === slug);
 }
 
 /** Distinct article categories, for the blog tabs. */
 export async function listArticleCategories(): Promise<string[]> {
   if (isSanityConfigured()) return sanitySoft("listArticleCategories", sanityArticleCategories, []);
+  if (isRemoteApi()) return [];
   return [...new Set(blogPosts.map((p) => p.category))];
 }
 
@@ -696,18 +710,8 @@ function hotelMatchesMood(detail: VendorDetail, mood?: string): boolean {
 
 /** Published hotel listings for the honeymoon stays directory. */
 export async function listStays(params: { mood?: string; limit?: number } = {}): Promise<VendorSummary[]> {
-  if (isRemoteApi()) {
-    // Only hotels that filled in their honeymoon details have a stay page.
-    const hotels = await remote.remoteListVendors({ category: "hotels", limit: 60 });
-    const details = await Promise.all(hotels.items.map((h) => remote.remoteGetVendor(h.slug)));
-    const keep = new Set(
-      details
-        .filter((d): d is VendorDetail => d !== undefined && hotelMatchesMood(d, params.mood))
-        .map((d) => d.slug),
-    );
-    const stays = hotels.items.filter((h) => keep.has(h.slug));
-    return stays.slice(0, params.limit ?? stays.length);
-  }
+  // Only hotels that filled in their honeymoon details have a stay page.
+  if (isRemoteApi()) return remote.remoteListStays(params);
   let hotels = published().filter((l) => l.category === "hotels" && l.travel?.kind === "hotel");
   if (params.mood) {
     const m = params.mood.toLowerCase();

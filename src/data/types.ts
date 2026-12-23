@@ -584,6 +584,8 @@ export interface WeddingSubmission {
   /** Up to 24 photographs the vendor uploaded with the submission. */
   photos?: Photo[];
   status: "pending" | "featured" | "declined" | "edits_requested";
+  /** Set while the story made from this submission is live (/real-weddings/{storySlug}). */
+  storySlug?: string;
   submittedAt: string;
 }
 
@@ -729,8 +731,6 @@ export interface RealWedding {
   date: string; // ISO date
   excerpt: string;
   cover: Photo;
-  /** Public like total (server count later; sample data for now). */
-  likeCount: number;
   /** e.g. "Palace", "Beach", "Garden"; drives the style filter. */
   style: string;
   /** Optional film shown inside the story. */
@@ -1077,6 +1077,8 @@ export interface SoulmatePhoto {
   url: string;
   order: number;
   status: SoulmatePhotoStatus;
+  /** The team's reason, shown to the member when a photo is rejected. */
+  rejectReason?: string;
 }
 
 /** Identity document for a Soulmates profile — same shape as VendorDocument. */
@@ -1217,7 +1219,6 @@ export interface SoulmateMemberProfile {
 export interface SoulmateMemberIntroduction {
   id: string;
   createdAt: string;
-  note?: string;
   status: IntroductionStatus;
   myResponse: IntroductionResponse;
   /** The other side's "not for me" is never revealed. */
@@ -1229,8 +1230,11 @@ export interface SoulmateMemberIntroduction {
 
 /** GET /soulmates/me/introductions */
 export interface SoulmateIntroductions {
+  /** Every introduction the member has not answered yet, newest first. */
   thisWeek: SoulmateMemberIntroduction[];
   interestedInMe: SoulmateMemberIntroduction[];
+  /** The member said yes; the other side has not answered. */
+  waitingForThem: SoulmateMemberIntroduction[];
   mutual: SoulmateMemberIntroduction[];
   weeklyLimit: number;
   latestIntroductionAt?: string;

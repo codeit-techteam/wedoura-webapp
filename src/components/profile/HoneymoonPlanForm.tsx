@@ -4,6 +4,8 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
 import { submitPlanningRequest } from "@/lib/forms-client";
+import { HONEYMOON_MOODS } from "@/lib/honeymoon-moods";
+import { usePlan } from "@/lib/honeymoon-plan";
 
 type Props = {
   destinationName: string;
@@ -14,11 +16,20 @@ type Values = {
   partner: string;
   whatsapp: string;
   travelMonth: string;
+  mood: string;
   nights: string;
   message: string;
 };
 
-const EMPTY: Values = { name: "", partner: "", whatsapp: "", travelMonth: "", nights: "", message: "" };
+const EMPTY: Values = {
+  name: "",
+  partner: "",
+  whatsapp: "",
+  travelMonth: "",
+  mood: "",
+  nights: "",
+  message: "",
+};
 
 function validate(values: Values): Partial<Record<keyof Values, string>> {
   const errors: Partial<Record<keyof Values, string>> = {};
@@ -44,9 +55,12 @@ export function HoneymoonPlanForm({ destinationName }: Props) {
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const plan = usePlan();
 
-  const set = (key: keyof Values) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-    setValues((v) => ({ ...v, [key]: e.target.value }));
+  const set =
+    (key: keyof Values) =>
+    (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
+      setValues((v) => ({ ...v, [key]: e.target.value }));
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -71,6 +85,8 @@ export function HoneymoonPlanForm({ destinationName }: Props) {
       name: partner ? `${name} & ${partner}` : name,
       whatsapp: values.whatsapp.replace(/\D/g, "").slice(-10),
       travelMonth: values.travelMonth || undefined,
+      mood: values.mood || undefined,
+      moments: plan.map((item) => item.name),
       note,
     });
     setBusy(false);
@@ -149,6 +165,19 @@ export function HoneymoonPlanForm({ destinationName }: Props) {
           onChange={set("travelMonth")}
           className={cn(field, "mt-3")}
         />
+      </div>
+      <div>
+        <label htmlFor="hm-mood" className="label text-mute">
+          Mood (optional)
+        </label>
+        <select id="hm-mood" value={values.mood} onChange={set("mood")} className={cn(field, "mt-3")}>
+          <option value="">Surprise me</option>
+          {HONEYMOON_MOODS.map((mood) => (
+            <option key={mood} value={mood}>
+              {mood}
+            </option>
+          ))}
+        </select>
       </div>
       <div>
         <label htmlFor="hm-nights" className="label text-mute">

@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { isRemoteApi } from "@/lib/api-config";
 import { backendPost, visitorIpFromRequest } from "@/lib/backend";
-import { createPlanningRequest } from "@/lib/journey-api";
 
 /** POST /api/planning-requests — BFF for Nest POST /v1/planning-requests. */
 export async function POST(request: Request) {
@@ -28,19 +27,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, value: { id: "accepted" } });
   }
 
-  const created = createPlanningRequest({
-    name: String(body.name ?? ""),
-    whatsapp: String(body.whatsapp ?? ""),
-    weddingDate: body.weddingDate ? String(body.weddingDate) : undefined,
-    city: body.city ? String(body.city) : undefined,
-    budget: body.budget ? String(body.budget) : undefined,
-    weddingMonth: body.travelMonth ? String(body.travelMonth) : undefined,
-    mood: body.mood ? String(body.mood) : undefined,
-    moments: Array.isArray(body.moments)
-      ? body.moments.filter((m): m is string => typeof m === "string")
-      : undefined,
-    note: body.note ? String(body.note) : undefined,
-  });
+  const name = String(body.name ?? "").trim();
+  if (name.length < 2) {
+    return NextResponse.json(
+      { ok: false, error: { code: "bad_request", message: "Please add your name." } },
+      { status: 400 },
+    );
+  }
 
-  return NextResponse.json({ ok: true, value: { id: created.id } });
+  // Sample mode: localStorage lives in the browser, so the form stores the
+  // request after this succeeds.
+  return NextResponse.json({
+    ok: true,
+    value: { id: `sample-${Date.now().toString(36)}`, sample: true },
+  });
 }

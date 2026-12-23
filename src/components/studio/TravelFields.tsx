@@ -72,20 +72,28 @@ export function HotelFields({
   hotel,
   portfolio,
   onChange,
+  errors = {},
 }: {
   hotel: HotelProfile;
   portfolio: Photo[];
   onChange: (hotel: HotelProfile) => void;
+  errors?: Record<string, string>;
 }) {
   const patch = (partial: Partial<HotelProfile>) => onChange({ ...hotel, ...partial });
   const moods = hotel.moods ?? [];
   const photos = portfolio.filter((p) => p.projection !== "equirectangular");
+  const err = (key: string) => errors[key];
 
   return (
     <div className="grid gap-2">
       <Subheading>Overview</Subheading>
       <div className="mt-3 grid gap-4 sm:grid-cols-2">
-        <Field id="tf-type" label="Property type" hint="For example Beach resort or Rainforest estate.">
+        <Field
+          id="tf-type"
+          label="Property type"
+          hint="For example Beach resort or Rainforest estate."
+          error={err("travel.propertyType")}
+        >
           <input
             id="tf-type"
             className={inputClass}
@@ -93,7 +101,7 @@ export function HotelFields({
             onChange={(e) => patch({ propertyType: e.target.value })}
           />
         </Field>
-        <Field id="tf-star" label="Star rating" hint="Only if the hotel has an official rating.">
+        <Field id="tf-star" label="Star rating" hint="Only if the hotel has an official rating." error={err("travel.starRating")}>
           <select
             id="tf-star"
             className={selectClass}
@@ -155,7 +163,7 @@ export function HotelFields({
         limit={20}
         render={(room, set, i) => (
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field id={`tf-room-name-${i}`} label="Room name">
+            <Field id={`tf-room-name-${i}`} label="Room name" error={err(`travel.rooms.${i}.name`)}>
               <input
                 id={`tf-room-name-${i}`}
                 className={inputClass}
@@ -163,7 +171,7 @@ export function HotelFields({
                 onChange={(e) => set({ name: e.target.value })}
               />
             </Field>
-            <Field id={`tf-room-count-${i}`} label="Number of rooms">
+            <Field id={`tf-room-count-${i}`} label="Number of rooms" error={err(`travel.rooms.${i}.count`)}>
               <input
                 id={`tf-room-count-${i}`}
                 className={inputClass}
@@ -172,7 +180,7 @@ export function HotelFields({
                 onChange={(e) => set({ count: numOptional(e.target.value) || undefined })}
               />
             </Field>
-            <Field id={`tf-room-size-${i}`} label="Size">
+            <Field id={`tf-room-size-${i}`} label="Size" error={err(`travel.rooms.${i}.size`)}>
               <input
                 id={`tf-room-size-${i}`}
                 className={inputClass}
@@ -181,7 +189,7 @@ export function HotelFields({
                 onChange={(e) => set({ size: e.target.value || undefined })}
               />
             </Field>
-            <Field id={`tf-room-view-${i}`} label="View">
+            <Field id={`tf-room-view-${i}`} label="View" error={err(`travel.rooms.${i}.view`)}>
               <input
                 id={`tf-room-view-${i}`}
                 className={inputClass}
@@ -190,7 +198,7 @@ export function HotelFields({
                 onChange={(e) => set({ view: e.target.value || undefined })}
               />
             </Field>
-            <Field id={`tf-room-rate-${i}`} label="Rate from (INR per night)">
+            <Field id={`tf-room-rate-${i}`} label="Rate from (INR per night)" error={err(`travel.rooms.${i}.rateFromINR`)}>
               <input
                 id={`tf-room-rate-${i}`}
                 className={inputClass}
@@ -199,7 +207,12 @@ export function HotelFields({
                 onChange={(e) => set({ rateFromINR: numOptional(e.target.value) || undefined })}
               />
             </Field>
-            <Field id={`tf-room-photo-${i}`} label="Photo" hint="Chosen from your uploaded photos.">
+            <Field
+              id={`tf-room-photo-${i}`}
+              label="Photo"
+              hint="Chosen from your uploaded photos."
+              error={err(`travel.rooms.${i}.photoId`)}
+            >
               <select
                 id={`tf-room-photo-${i}`}
                 className={selectClass}
@@ -214,7 +227,7 @@ export function HotelFields({
                 ))}
               </select>
             </Field>
-            <Field id={`tf-room-desc-${i}`} label="Description" className="sm:col-span-2">
+            <Field id={`tf-room-desc-${i}`} label="Description" className="sm:col-span-2" error={err(`travel.rooms.${i}.description`)}>
               <textarea
                 id={`tf-room-desc-${i}`}
                 className={cn(inputClass, "resize-y")}
@@ -229,7 +242,7 @@ export function HotelFields({
 
       <Subheading>Stay</Subheading>
       <div className="mt-3 grid gap-4">
-        <Field id="tf-meals" label="Meal plans">
+        <Field id="tf-meals" label="Meal plans" error={err("travel.mealPlans")}>
           <TagListInput
             id="tf-meals"
             values={hotel.mealPlans ?? []}
@@ -237,7 +250,7 @@ export function HotelFields({
             placeholder="Breakfast"
           />
         </Field>
-        <Field id="tf-touches" label="Honeymoon touches">
+        <Field id="tf-touches" label="Honeymoon touches" error={err("travel.honeymoonTouches")}>
           <TagListInput
             id="tf-touches"
             values={hotel.honeymoonTouches ?? []}
@@ -245,7 +258,7 @@ export function HotelFields({
             placeholder="Flower bath"
           />
         </Field>
-        <Field id="tf-policies" label="Policies">
+        <Field id="tf-policies" label="Policies" error={err("travel.policies")}>
           <TagListInput
             id="tf-policies"
             values={hotel.policies ?? []}
@@ -265,7 +278,7 @@ export function HotelFields({
         limit={12}
         render={(d, set, i) => (
           <div className="grid gap-4">
-            <Field id={`tf-dining-name-${i}`} label="Name">
+            <Field id={`tf-dining-name-${i}`} label="Name" error={err(`travel.dining.${i}.name`)}>
               <input
                 id={`tf-dining-name-${i}`}
                 className={inputClass}
@@ -273,7 +286,7 @@ export function HotelFields({
                 onChange={(e) => set({ name: e.target.value })}
               />
             </Field>
-            <Field id={`tf-dining-desc-${i}`} label="Description">
+            <Field id={`tf-dining-desc-${i}`} label="Description" error={err(`travel.dining.${i}.description`)}>
               <input
                 id={`tf-dining-desc-${i}`}
                 className={inputClass}
@@ -284,7 +297,7 @@ export function HotelFields({
           </div>
         )}
       />
-      <Field id="tf-evening" label="Evening note" className="mt-4">
+      <Field id="tf-evening" label="Evening note" className="mt-4" error={err("travel.eveningNote")}>
         <textarea
           id="tf-evening"
           className={cn(inputClass, "resize-y")}
@@ -304,7 +317,7 @@ export function HotelFields({
         limit={12}
         render={(g, set, i) => (
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field id={`tf-reach-from-${i}`} label="From">
+            <Field id={`tf-reach-from-${i}`} label="From" error={err(`travel.gettingThere.${i}.label`)}>
               <input
                 id={`tf-reach-from-${i}`}
                 className={inputClass}
@@ -313,7 +326,7 @@ export function HotelFields({
                 onChange={(e) => set({ label: e.target.value })}
               />
             </Field>
-            <Field id={`tf-reach-time-${i}`} label="Time">
+            <Field id={`tf-reach-time-${i}`} label="Time" error={err(`travel.gettingThere.${i}.value`)}>
               <input
                 id={`tf-reach-time-${i}`}
                 className={inputClass}
@@ -322,7 +335,12 @@ export function HotelFields({
                 onChange={(e) => set({ value: e.target.value })}
               />
             </Field>
-            <Field id={`tf-reach-detail-${i}`} label="Detail" className="sm:col-span-2">
+            <Field
+              id={`tf-reach-detail-${i}`}
+              label="Detail"
+              className="sm:col-span-2"
+              error={err(`travel.gettingThere.${i}.detail`)}
+            >
               <input
                 id={`tf-reach-detail-${i}`}
                 className={inputClass}

@@ -63,8 +63,10 @@ export function EnquiryDrawer({ targets, source = "listing", onClose }: Props) {
   const [nameError, setNameError] = useState("");
   const [phoneError, setPhoneError] = useState("");
   const [formState, setFormState] = useState<FormState>("idle");
+  const [sentSlugs, setSentSlugs] = useState<string[]>([]);
 
   const isMulti = targets.length > 1;
+  const unsent = targets.filter((t) => !sentSlugs.includes(t.slug));
 
   useEffect(() => {
     if (!open) return;
@@ -100,8 +102,10 @@ export function EnquiryDrawer({ targets, source = "listing", onClose }: Props) {
     setFormState("submitting");
     setFieldErrors({});
     setCityError("");
+    // A retry after a partial failure only goes to the vendors still waiting.
+    const pending = targets.filter((t) => !sentSlugs.includes(t.slug));
     const results = await Promise.all(
-      targets.map((t) =>
+      pending.map((t) =>
         submitEnquiry({
           vendorSlug: t.slug,
           name: name.trim(),
@@ -116,6 +120,8 @@ export function EnquiryDrawer({ targets, source = "listing", onClose }: Props) {
         }),
       ),
     );
+    const nowSent = [...sentSlugs, ...pending.filter((_, i) => results[i].ok).map((t) => t.slug)];
+    setSentSlugs(nowSent);
     const failed = results.find((r) => !r.ok);
     if (failed && !failed.ok) {
       if (failed.fields) {
@@ -144,6 +150,7 @@ export function EnquiryDrawer({ targets, source = "listing", onClose }: Props) {
       setFieldErrors({});
       setHoneypot("");
       setFormState("idle");
+      setSentSlugs([]);
     }, 300);
     onClose();
   }
@@ -289,7 +296,13 @@ export function EnquiryDrawer({ targets, source = "listing", onClose }: Props) {
                   </div>
 
                   {formState === "error" ? (
-                    <p className="berr">Something went wrong. Please try again.</p>
+                    <p className="berr" role="alert">
+                      {isMulti && sentSlugs.length > 0
+                        ? `Sent to ${sentSlugs.length} of ${targets.length} vendors. Not sent yet: ${unsent
+                            .map((t) => t.name)
+                            .join(", ")}. Try again to send to the rest.`
+                        : "Something went wrong. Please try again."}
+                    </p>
                   ) : null}
                 </form>
               </>

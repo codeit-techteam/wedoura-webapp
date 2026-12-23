@@ -8,6 +8,7 @@ import { StudioShell } from "@/components/studio/StudioShell";
 import { Skeleton } from "@/components/ui/Skeleton";
 import type { VendorAccount } from "@/data/types";
 import { hydrateRemoteVendorStudio } from "@/lib/remote-vendor-store";
+import { SITE_EMAIL } from "@/lib/site-config";
 import { meToAccount, vendorMeRemote } from "@/lib/vendor-auth-client";
 import type { VendorMe } from "@/lib/vendor-me";
 import { useMyAccount, useMyListing, useSessionHydrated } from "@/lib/vendor-api";
@@ -61,13 +62,16 @@ function RemoteStudioGate({ children }: { children: ReactNode }) {
   const listing = useMyListing();
   const [me, setMe] = useState<VendorMe | null>(null);
   const [ready, setReady] = useState(false);
+  // Loaded once per visit: reloading on every studio page could overwrite a
+  // newer autosaved listing with an older copy (version conflicts).
+  const [firstPath] = useState(pathname);
 
   useEffect(() => {
     let cancelled = false;
     void vendorMeRemote().then(async (result) => {
       if (cancelled) return;
       if (!result.ok) {
-        const next = encodeURIComponent(pathname || "/vendor-studio");
+        const next = encodeURIComponent(firstPath || "/vendor-studio");
         router.replace(`/vendor/login?next=${next}`);
         return;
       }
@@ -89,7 +93,7 @@ function RemoteStudioGate({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [pathname, router]);
+  }, [firstPath, router]);
 
   if (!ready || !me) return <StudioSkeleton />;
 
@@ -101,6 +105,17 @@ function RemoteStudioGate({ children }: { children: ReactNode }) {
         document={me.document}
         remote
       />
+    );
+  }
+
+  if (!listing) {
+    return (
+      <div className="mx-auto max-w-xl px-gutter py-section-sm text-center" role="alert">
+        <h1 className="font-serif text-h3 text-ink">We couldn&apos;t load your profile</h1>
+        <p className="mt-3 text-mute">
+          Reload the page in a minute. If this keeps happening, email us at {SITE_EMAIL}.
+        </p>
+      </div>
     );
   }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Heart, X } from "lucide-react";
 import { Photo as PhotoImg } from "@/components/media/Photo";
@@ -7,7 +8,7 @@ import { EmptyState } from "@/components/studio/EmptyState";
 import { Field, inputClass } from "@/components/studio/Field";
 import { ScreenSkeleton, useListingForm } from "@/components/studio/screen";
 import type { Photo, WeddingSubmission } from "@/data/types";
-import { submitWeddingSubmission, uploadSubmissionPhoto } from "@/lib/vendor-api";
+import { submitWeddingSubmission, updateWeddingSubmission, uploadSubmissionPhoto } from "@/lib/vendor-api";
 
 const MAX_PHOTOS = 24;
 
@@ -39,8 +40,37 @@ export default function WeddingsPage() {
   const [uploading, setUploading] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   if (!listing) return <ScreenSkeleton />;
+
+  function resetForm() {
+    setOpen(false);
+    setEditingId(null);
+    setCoupleNames("");
+    setWeddingMonth("");
+    setVenue("");
+    setCity("");
+    setNote("");
+    setPermission(false);
+    setPhotos([]);
+    setSubmissionKey(newSubmissionKey());
+    setFormError(null);
+  }
+
+  function startEdit(w: WeddingSubmission) {
+    setEditingId(w.id);
+    setCoupleNames(w.coupleNames);
+    setWeddingMonth(w.weddingMonth);
+    setVenue(w.venue);
+    setCity(w.city);
+    setNote(w.note ?? "");
+    setPermission(true);
+    setPhotos(w.photos ?? []);
+    setSubmissionKey(newSubmissionKey());
+    setFormError(null);
+    setOpen(true);
+  }
 
   async function addPhotos(files: FileList | null) {
     const list = Array.from(files ?? []).slice(0, MAX_PHOTOS - photos.length);
@@ -73,7 +103,7 @@ export default function WeddingsPage() {
     }
     setFormError(null);
     setBusy(true);
-    const res = await submitWeddingSubmission({
+    const input = {
       coupleNames: coupleNames.trim(),
       weddingMonth,
       venue: venue.trim(),
@@ -81,22 +111,16 @@ export default function WeddingsPage() {
       note: note.trim() || undefined,
       couplePermission: true,
       photos,
-      submissionKey,
-    });
+    };
+    const res = editingId
+      ? await updateWeddingSubmission(editingId, input)
+      : await submitWeddingSubmission({ ...input, submissionKey });
     setBusy(false);
     if (!res.ok) {
       setFormError(res.error);
       return;
     }
-    setOpen(false);
-    setCoupleNames("");
-    setWeddingMonth("");
-    setVenue("");
-    setCity("");
-    setNote("");
-    setPermission(false);
-    setPhotos([]);
-    setSubmissionKey(newSubmissionKey());
+    resetForm();
   }
 
   return (
@@ -105,7 +129,14 @@ export default function WeddingsPage() {
         Be featured on Wedoura Real Weddings, our editorial section read by couples planning their own.
       </p>
 
-      <button type="button" className="studio-btn" onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        className="studio-btn"
+        onClick={() => {
+          resetForm();
+          setOpen(true);
+        }}
+      >
         Add a real wedding
       </button>
 
@@ -117,7 +148,9 @@ export default function WeddingsPage() {
             submit();
           }}
         >
-          <h2 className="font-serif text-h3 md:col-span-2">Submit a wedding</h2>
+          <h2 className="font-serif text-h3 md:col-span-2">
+            {editingId ? "Make the requested edits" : "Submit a wedding"}
+          </h2>
           <Field id="ws-names" label="Couple names">
             <input id="ws-names" className={inputClass} value={coupleNames} onChange={(e) => setCoupleNames(e.target.value)} />
           </Field>
@@ -207,9 +240,9 @@ export default function WeddingsPage() {
               disabled={busy || Boolean(uploading)}
               className="min-h-11 bg-ink px-5 text-button tracking-button text-ivory uppercase"
             >
-              {busy ? "Sending…" : "Submit"}
+              {busy ? "Sending…" : editingId ? "Send for review again" : "Submit"}
             </button>
-            <button type="button" className="min-h-11 border-b border-gold text-button tracking-[0.2em] uppercase" onClick={() => setOpen(false)}>
+            <button type="button" className="min-h-11 border-b border-gold text-button tracking-[0.2em] uppercase" onClick={resetForm}>
               Cancel
             </button>
           </div>
@@ -249,6 +282,21 @@ export default function WeddingsPage() {
                     <p className="label text-gold-deep">Note from Wedoura</p>
                     <p className="mt-1 text-small text-ink">{w.adminNote}</p>
                   </div>
+                ) : null}
+                {w.status === "edits_requested" ? (
+                  <button type="button" className="studio-btn mt-4" onClick={() => startEdit(w)}>
+                    Edit and send again
+                  </button>
+                ) : null}
+                {w.status === "featured" && w.storySlug ? (
+                  <Link
+                    href={`/real-weddings/${w.storySlug}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="link-draw tap mt-4 inline-flex items-center text-small text-ink"
+                  >
+                    Read the story on Wedoura
+                  </Link>
                 ) : null}
               </li>
             ))}

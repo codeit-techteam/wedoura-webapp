@@ -7,6 +7,7 @@ import type { Inquiry, InquiryCloseReason, InquiryStatus } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { useFocusTrap } from "@/lib/focus-trap";
 import {
+  bookingLines,
   INQUIRY_CLOSE_LABEL,
   INQUIRY_SOURCE_LABEL,
   INQUIRY_STATUS_LABEL,
@@ -252,7 +253,8 @@ function EnquiryDrawer({
   useFocusTrap(panelRef, true);
 
   const [notes, setNotes] = useState(inquiry.notes ?? "");
-  const [noteStatus, setNoteStatus] = useState<"idle" | "saving" | "saved">("idle");
+  const [noteStatus, setNoteStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [statusError, setStatusError] = useState<string | null>(null);
   const [closePick, setClosePick] = useState(false);
   const [markRepliedPrompt, setMarkRepliedPrompt] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -284,7 +286,7 @@ function EnquiryDrawer({
           savedNotes.current = trimmed;
           setNoteStatus("saved");
         } else {
-          setNoteStatus("idle");
+          setNoteStatus("error");
         }
       });
     }, 600);
@@ -292,8 +294,13 @@ function EnquiryDrawer({
 
   async function setStatus(status: InquiryStatus, closeReason?: InquiryCloseReason) {
     setBusy(true);
-    await updateInquiry(inquiry.id, { status, closeReason });
+    setStatusError(null);
+    const result = await updateInquiry(inquiry.id, { status, closeReason });
     setBusy(false);
+    if (!result.ok) {
+      setStatusError(result.error || "Could not update the status. Try again.");
+      return;
+    }
     setClosePick(false);
     setMarkRepliedPrompt(false);
   }
@@ -310,6 +317,7 @@ function EnquiryDrawer({
     ...(inquiry.guests != null ? [{ label: "Guests", value: String(inquiry.guests) }] : []),
     ...(inquiry.budget ? [{ label: "Budget", value: inquiry.budget }] : []),
     ...(inquiry.collection ? [{ label: "Collection", value: inquiry.collection }] : []),
+    ...bookingLines(inquiry.booking).filter((line) => !(line.label === "Guests" && inquiry.guests != null)),
     { label: "Form", value: INQUIRY_SOURCE_LABEL[inquiry.source] },
     { label: "Received", value: new Date(inquiry.createdAt).toLocaleString("en-IN") },
     { label: "Last updated", value: new Date(inquiry.updatedAt).toLocaleString("en-IN") },
@@ -440,6 +448,11 @@ function EnquiryDrawer({
               ))}
             </div>
           ) : null}
+          {statusError ? (
+            <p className="mt-3 text-small text-ink" role="alert">
+              {statusError}
+            </p>
+          ) : null}
         </div>
 
         <label className="mt-8 block">
@@ -452,7 +465,13 @@ function EnquiryDrawer({
             placeholder="Only you can see this."
           />
           <span className="mt-2 block text-small text-mute">
-            {noteStatus === "saving" ? "Saving…" : noteStatus === "saved" ? "Saved" : "Autosaves as you type"}
+            {noteStatus === "saving"
+              ? "Saving…"
+              : noteStatus === "saved"
+                ? "Saved"
+                : noteStatus === "error"
+                  ? "Not saved. Check your connection and type again."
+                  : "Autosaves as you type"}
           </span>
         </label>
       </div>

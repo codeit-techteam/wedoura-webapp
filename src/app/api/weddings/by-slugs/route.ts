@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { listWeddings } from "@/lib/api";
 
-const MAX_SLUGS = 200;
+/** Same as the couple shortlist limit on the API. */
+const MAX_SLUGS = 300;
 
 /** GET /api/weddings/by-slugs?slugs=a,b,c — the saved page's shortlisted
- *  stories (see docs/api-contract.md, GET /weddings?slugs=). */
+ *  stories (see docs/api-contract.md, GET /v1/real-weddings?slugs=). */
 export async function GET(request: Request) {
   const raw = new URL(request.url).searchParams.get("slugs") ?? "";
   const slugs = raw
@@ -13,6 +14,10 @@ export async function GET(request: Request) {
     .filter(Boolean)
     .slice(0, MAX_SLUGS);
   if (slugs.length === 0) return NextResponse.json({ weddings: [] });
-  const page = await listWeddings({ slugs, limit: MAX_SLUGS });
-  return NextResponse.json({ weddings: page.items });
+  try {
+    const page = await listWeddings({ slugs, limit: MAX_SLUGS });
+    return NextResponse.json({ weddings: page.items });
+  } catch {
+    return NextResponse.json({ weddings: [] }, { status: 502 });
+  }
 }

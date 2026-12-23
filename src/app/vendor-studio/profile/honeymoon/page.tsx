@@ -20,7 +20,7 @@ type Form = {
 };
 
 export default function ProfileHoneymoonPage() {
-  const { listing, form, apply } = useListingForm<Form>((l) => ({
+  const { listing, form, apply, fieldErrors } = useListingForm<Form>((l) => ({
     category: l.category,
     travel: l.travel,
     experiences: l.experiences,
@@ -44,6 +44,7 @@ export default function ProfileHoneymoonPage() {
             hotel={hotel}
             portfolio={listing.portfolio}
             onChange={(travel) => apply({ travel }, { travel })}
+            errors={fieldErrors}
           />
         </SectionCard>
         <SectionCard

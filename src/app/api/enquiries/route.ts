@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
 import { isRemoteApi } from "@/lib/api-config";
 import { backendPost, visitorIpFromRequest } from "@/lib/backend";
-import type { InquiryBooking, InquirySource } from "@/data/types";
-import { createInquiry } from "@/lib/vendor-api";
+import { getVendor } from "@/lib/api";
 import { readVendorSessionCookie } from "@/lib/vendor-session";
 
-/** POST /api/enquiries — BFF for Nest POST /v1/enquiries (or local mock). */
+/** POST /api/enquiries — BFF for Nest POST /v1/enquiries (or local sample mode). */
 export async function POST(request: Request) {
   let body: Record<string, unknown>;
   try {
@@ -26,39 +25,37 @@ export async function POST(request: Request) {
     return NextResponse.json(result, { status });
   }
 
-  // Sample-data mode: honeypot still short-circuits.
+  // Sample-data mode: the browser stores the enquiry after this succeeds
+  // (localStorage is not available in a route handler).
   const honeypot =
     String(body.honeypot ?? body.company ?? body.website_url ?? body._hp ?? "").trim();
   if (honeypot) {
     return NextResponse.json({ ok: true, value: { id: "accepted", status: "new" } });
   }
 
-  const result = await createInquiry({
-    vendorSlug: String(body.vendorSlug ?? ""),
-    name: String(body.name ?? ""),
-    whatsapp: String(body.whatsapp ?? ""),
-    city: String(body.city ?? ""),
-    message: String(body.message ?? ""),
-    source: (String(body.source ?? "vendor_profile") as InquirySource),
-    partner: body.partner ? String(body.partner) : undefined,
-    email: body.email ? String(body.email) : undefined,
-    date: body.date ? String(body.date) : undefined,
-    weddingMonth: body.weddingMonth ? String(body.weddingMonth) : undefined,
-    guests: typeof body.guests === "number" ? body.guests : body.guests ? Number(body.guests) : undefined,
-    budget: body.budget ? String(body.budget) : undefined,
-    collection: body.collection ? String(body.collection) : undefined,
-    booking:
-      body.booking && typeof body.booking === "object" && !Array.isArray(body.booking)
-        ? (body.booking as InquiryBooking)
-        : undefined,
-    coupleEmail: body.coupleEmail ? String(body.coupleEmail) : undefined,
-  });
-
-  if (!result.ok) {
+  const vendorSlug = String(body.vendorSlug ?? "").trim();
+  const vendor = vendorSlug ? await getVendor(vendorSlug) : undefined;
+  if (!vendor) {
     return NextResponse.json(
-      { ok: false, error: { code: "bad_request", message: result.error } },
+      { ok: false, error: { code: "bad_request", message: "That vendor is not available." } },
       { status: 400 },
     );
   }
-  return NextResponse.json({ ok: true, value: { id: result.value.id, status: result.value.status } });
+  const name = String(body.name ?? "").trim();
+  const whatsapp = String(body.whatsapp ?? "").trim();
+  if (name.length < 2 || whatsapp.replace(/\D/g, "").length < 10) {
+    return NextResponse.json(
+      { ok: false, error: { code: "bad_request", message: "Please check the highlighted fields." } },
+      { status: 400 },
+    );
+  }
+
+  return NextResponse.json({
+    ok: true,
+    value: {
+      id: `sample-${Date.now().toString(36)}`,
+      status: "new",
+      sample: true,
+    },
+  });
 }

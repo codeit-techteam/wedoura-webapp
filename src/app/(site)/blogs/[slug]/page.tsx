@@ -16,10 +16,9 @@ import type { Photo as PhotoData } from "@/data/types";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { cn } from "@/lib/cn";
 import { articlesFromCms, getArticle, listArticles } from "@/lib/api";
+import { formatArticleDate } from "@/lib/format";
 import { articleSchema } from "@/lib/schema";
 import { pageMeta } from "@/lib/seo";
-
-const longDate = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", year: "numeric" });
 
 function articleFigureWidth(photo: PhotoData) {
   const ratio = photo.width / photo.height;
@@ -58,7 +57,8 @@ export default async function BlogPostPage({ params }: PageProps<"/blogs/[slug]"
   const meta = (
     <>
       {post.author ? `${post.author} · ` : null}
-      {longDate.format(new Date(post.date))} · {post.readMinutes} min read
+      {formatArticleDate(post.date) ? `${formatArticleDate(post.date)} · ` : ""}
+      {post.readMinutes} min read
     </>
   );
 

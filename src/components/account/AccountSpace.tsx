@@ -327,7 +327,11 @@ export function AccountSpace() {
             />
             {remote ? (
               <>
-                <PasswordSection />
+                {account.hasPassword === false ? (
+                  <GooglePasswordNote />
+                ) : (
+                  <PasswordSection />
+                )}
                 <DeleteAccountSection onDeleted={() => router.push("/")} />
               </>
             ) : null}
@@ -677,6 +681,17 @@ function Details({
 
 const fieldClass =
   "mt-2 w-full border-b border-line bg-transparent pb-2 text-body outline-offset-4 focus:border-ink";
+
+function GooglePasswordNote() {
+  return (
+    <div className="mt-14 max-w-lg border-t border-line pt-10">
+      <h2 className="font-serif text-h3">Password</h2>
+      <p className="mt-4 text-body text-mute">
+        You sign in with Google. Use Forgot password on the sign-in page if you want to add a password.
+      </p>
+    </div>
+  );
+}
 
 /** COUP-11: change password (live site). Same endpoint and rules as vendors. */
 function PasswordSection() {

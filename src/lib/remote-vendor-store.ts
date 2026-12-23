@@ -22,6 +22,7 @@ type RemoteWeddingRow = {
   photos?: Photo[];
   status: "submitted" | "published" | "edits_requested" | "rejected";
   adminNote?: string;
+  storySlug?: string;
   submittedAt: string;
 };
 
@@ -100,7 +101,10 @@ type Envelope<T> =
 async function apiJson<T>(
   path: string,
   init?: RequestInit,
-): Promise<{ ok: true; value: T } | { ok: false; error: string; status?: number; code?: string }> {
+): Promise<
+  | { ok: true; value: T }
+  | { ok: false; error: string; status?: number; code?: string; fields?: Record<string, string> }
+> {
   try {
     const res = await fetch(path, {
       ...init,
@@ -132,6 +136,7 @@ async function apiJson<T>(
         error: fields || data.error.message || "Request failed.",
         status: res.status,
         code: data.error.code,
+        fields: data.error.fields,
       };
     }
     return { ok: false, error: "Request failed.", status: res.status };
@@ -160,6 +165,7 @@ function mapSubmissionToListingRow(row: RemoteWeddingRow): WeddingSubmission {
     photos: row.photos ?? [],
     permission: true,
     status,
+    ...(status === "featured" && row.storySlug ? { storySlug: row.storySlug } : {}),
     submittedAt: row.submittedAt,
   };
 }
@@ -208,20 +214,51 @@ export async function reloadRemoteVendorStudio(): Promise<void> {
   await hydrateRemoteVendorStudio(state.account);
 }
 
-export async function patchRemoteListing(
-  patch: Partial<VendorListing>,
-): Promise<{ ok: true; value: VendorListing } | { ok: false; error: string }> {
+/** Screens clear an optional field by setting it to undefined, which JSON drops.
+ *  The API clears top-level fields on null and contact fields on "". */
+const CLEARABLE_LISTING_FIELDS = [
+  "team",
+  "yearsActive",
+  "travels",
+  "startingPriceINR",
+  "founder",
+  "interview",
+  "cover",
+  "aboutPhoto",
+  "avatar",
+  "venue",
+  "travel",
+  "availability",
+] as const;
+
+export function listingPatchPayload(patch: Partial<VendorListing>): Record<string, unknown> {
   const { weddingSubmissions: _ws, ...rest } = patch;
   void _ws;
+  const out: Record<string, unknown> = { ...rest };
+  for (const key of CLEARABLE_LISTING_FIELDS) {
+    if (key in rest && rest[key] === undefined) out[key] = null;
+  }
+  if (rest.contact) {
+    out.contact = Object.fromEntries(Object.entries(rest.contact).map(([k, v]) => [k, v ?? ""]));
+  }
+  return out;
+}
+
+export async function patchRemoteListing(
+  patch: Partial<VendorListing>,
+): Promise<
+  | { ok: true; value: VendorListing }
+  | { ok: false; error: string; fields?: Record<string, string> }
+> {
   const payload = {
-    ...rest,
+    ...listingPatchPayload(patch),
     ...(typeof state.listing?.version === "number" ? { version: state.listing.version } : {}),
   };
   const res = await apiJson<VendorListing & { version?: number }>("/api/me/listing", {
     method: "PATCH",
     body: JSON.stringify(payload),
   });
-  if (!res.ok) return res;
+  if (!res.ok) return { ok: false, error: res.error, fields: res.fields };
   const merged = {
     ...res.value,
     weddingSubmissions: state.listing?.weddingSubmissions ?? [],
@@ -252,7 +289,8 @@ export async function updateRemoteInquiry(
 ): Promise<{ ok: true; value: Inquiry } | { ok: false; error: string }> {
   const res = await apiJson<Inquiry>(`/api/me/enquiries/${encodeURIComponent(inquiryId)}`, {
     method: "PATCH",
-    body: JSON.stringify(patch),
+    // An emptied note is sent as "" so the API deletes it.
+    body: JSON.stringify("notes" in patch ? { ...patch, notes: patch.notes ?? "" } : patch),
   });
   if (!res.ok) return res;
   const normalized = normalizeInquiry(res.value as never);
@@ -395,12 +433,45 @@ export async function uploadRemoteSubmissionPhoto(
     method: "POST",
     body: JSON.stringify({
       stagingPath: signRes.value.stagingPath,
-      alt: file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "),
+      // Left blank on purpose: a file name is not a description, and the
+      // story cannot be published until every photo has real alt text.
+      alt: "",
     }),
   });
   if (!doneRes.ok) return { ok: false, error: `${file.name}: ${doneRes.error}` };
   onProgress?.(100);
   return { ok: true, photo: doneRes.value.photo };
+}
+
+/** PATCH /v1/me/wedding-submissions/{id}: only after "Edits requested"; back to review. */
+export async function updateRemoteWeddingSubmission(
+  id: string,
+  input: {
+    coupleNames: string;
+    weddingMonth: string;
+    venue: string;
+    city: string;
+    note?: string;
+    couplePermission: boolean;
+    photos?: Photo[];
+  },
+): Promise<{ ok: true; value: WeddingSubmission } | { ok: false; error: string }> {
+  const res = await apiJson<RemoteWeddingRow>(`/api/me/wedding-submissions/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) return res;
+  const mapped = mapSubmissionToListingRow(res.value);
+  if (state.listing) {
+    setState({
+      ...state,
+      listing: {
+        ...state.listing,
+        weddingSubmissions: (state.listing.weddingSubmissions ?? []).map((w) => (w.id === id ? mapped : w)),
+      },
+    });
+  }
+  return { ok: true, value: mapped };
 }
 
 export async function createRemoteWeddingSubmission(input: {

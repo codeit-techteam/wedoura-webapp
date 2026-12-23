@@ -80,7 +80,15 @@ function Field({
 const inputClass =
   "w-full border-0 bg-transparent py-2 font-sans text-[17px] text-ink outline-none";
 
-function EditFormInner({ profile }: { profile: SoulmateProfile }) {
+function EditFormInner({
+  profile,
+  message,
+  setMessage,
+}: {
+  profile: SoulmateProfile;
+  message: string;
+  setMessage: (message: string) => void;
+}) {
   const router = useRouter();
   const [firstName, setFirstName] = useState(profile.basics.firstName);
   const [lastName, setLastName] = useState(profile.basics.lastName);
@@ -115,7 +123,6 @@ function EditFormInner({ profile }: { profile: SoulmateProfile }) {
   const [phone, setPhone] = useState(profile.phone);
   const [identity, setIdentity] = useState<IdentityDraft>(EMPTY_ID);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
   const [confirmReview, setConfirmReview] = useState(false);
 
   const draftInput = useMemo((): SoulmateProfileInput => {
@@ -524,6 +531,11 @@ function EditFormInner({ profile }: { profile: SoulmateProfile }) {
                 >
                   ×
                 </button>
+                {p.status === "pending" || p.status === "rejected" ? (
+                  <span className="absolute top-0 left-0 bg-white px-2 py-1 font-sans text-[10px] tracking-[0.16em] text-mute uppercase">
+                    {p.status === "pending" ? "In review" : "Not approved"}
+                  </span>
+                ) : null}
                 {i === 0 ? (
                   <span className="absolute bottom-0 left-0 bg-white px-2 py-1 font-sans text-[10px] tracking-[0.16em] text-gold-deep uppercase">
                     Main
@@ -532,6 +544,18 @@ function EditFormInner({ profile }: { profile: SoulmateProfile }) {
               </div>
             ))}
           </div>
+          {photos.some((p) => p.status === "rejected") ? (
+            <ul className="mt-3 space-y-1 text-[15px] text-mute" role="status">
+              {photos.map((p, i) =>
+                p.status === "rejected" ? (
+                  <li key={p.id}>
+                    Photo {i + 1} was not approved{p.rejectReason ? `: ${p.rejectReason}.` : "."} Remove it
+                    or add another.
+                  </li>
+                ) : null,
+              )}
+            </ul>
+          ) : null}
           <div className="grid gap-3 sm:grid-cols-2">
             {(
               [
@@ -557,6 +581,13 @@ function EditFormInner({ profile }: { profile: SoulmateProfile }) {
             <p className="mb-3 font-sans text-[11px] font-medium tracking-[0.24em] text-gold-deep uppercase">
               Replace identity document
             </p>
+            {profile.identityDocument?.status === "rejected" ? (
+              <p className="mb-3 text-[15px] text-mute" role="status">
+                Your identity document was not accepted
+                {profile.identityDocument.rejectReason ? `: ${profile.identityDocument.rejectReason}.` : "."}{" "}
+                Please upload a new one.
+              </p>
+            ) : null}
             <IdentityDocumentFields value={identity} onChange={setIdentity} />
           </div>
         </Section>
@@ -613,6 +644,7 @@ function EditFormInner({ profile }: { profile: SoulmateProfile }) {
 
 function EditForm() {
   const profile = useMySoulmateProfile();
+  const [message, setMessage] = useState("");
   if (!profile) {
     return (
       <main className="bg-ivory pb-section-sm">
@@ -625,7 +657,15 @@ function EditForm() {
       </main>
     );
   }
-  return <EditFormInner key={profile.id + profile.updatedAt} profile={profile} />;
+  // The form re-seeds after every save (new key); the message lives here so "Saved" survives that.
+  return (
+    <EditFormInner
+      key={profile.id + profile.updatedAt}
+      profile={profile}
+      message={message}
+      setMessage={setMessage}
+    />
+  );
 }
 
 export function SoulmatesEditClient() {

@@ -41,6 +41,19 @@ export async function vendorSignInRemote(
   return readEnvelope(res);
 }
 
+/** `credential` is the Google Identity Services ID token; the email must already have a vendor account. */
+export async function vendorGoogleRemote(
+  credential: string,
+  keepSignedIn: boolean,
+): Promise<VendorAuthResult<{ account: VendorMe }>> {
+  const res = await fetch("/api/auth/vendor/google", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ credential, keepSignedIn }),
+  });
+  return readEnvelope(res);
+}
+
 export async function vendorSignOutRemote(): Promise<void> {
   await fetch("/api/auth/sign-out", { method: "POST" });
 }
@@ -72,10 +85,12 @@ export async function submitVendorApplicationRemote(
   return readEnvelope(res);
 }
 
+/** `consentAt` is required for an invited vendor's first document. */
 export async function reuploadIdentityRemote(body: {
   type?: string;
   frontUploadToken: string;
   backUploadToken?: string;
+  consentAt?: string;
 }): Promise<VendorAuthResult<{ status: string }>> {
   const res = await fetch("/api/me/identity-document", {
     method: "POST",

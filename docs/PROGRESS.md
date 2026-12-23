@@ -23,8 +23,8 @@ Update this file at the end of every session. Build order follows `docs/referenc
 | 15 | v2 session 0: extract the 13 references, tokens, public shell, data model, shared components | ✅ Done (2026-11-23) |
 | 16 | v2 session 1: homepage and `/vendors` from the client references | ✅ Done (2026-11-23) |
 | 17 | v2 session 2: vendor profile (`/vendors/[slug]`) from the client reference | ✅ Done (2026-11-23) |
-| 18 | Phase 3 frontend wiring: `/api/me/[...path]` BFF + remote vendor studio store (`listing`, `enquiries`, `photos`, `wedding-submissions`) | ✅ Done (2026-12-19) |
 | 18 | v2 session 2b: venue profile (`/venues/[slug]`) from the client reference | ✅ Done (2026-11-23) |
+| 18b | Phase 3 frontend wiring: `/api/me/[...path]` BFF + remote vendor studio store (`listing`, `enquiries`, `photos`, `wedding-submissions`) | ✅ Done (2026-12-19) |
 | 19 | v2 session 3: real-wedding story page (`/real-weddings/[slug]`) from the client reference | ✅ Done (2026-11-23) |
 | 20 | v2 session 3b: remaining public pages restyled (listings, journal, saved, about, contact, legal, 404, Soulmates waiting list) | ✅ Done (2026-11-23) |
 | 21 | v2 session 4: honeymoon landing, packages, stays from the client references | ✅ Done (2026-11-23) |
@@ -36,6 +36,115 @@ Update this file at the end of every session. Build order follows `docs/referenc
 | 27 | Soulmates member area: intros, profile view, edit, settings | ✅ Done (2026-11-26) |
 
 ## Session log
+
+### 2026-12-23 · Small audit items, batch 5d: infrastructure
+
+- Couple account: a Google-only login (`hasPassword: false` from `GET /v1/me/couple`) sees a short note instead of Change password. Until the API is redeployed, a missing `hasPassword` still shows the form.
+- Status table: the duplicate step 18 is now 18 and 18b.
+- Contract: `CoupleMe` includes `hasPassword`.
+- Lint, typecheck, `npm run test` (101) and build pass.
+- `/account` still sends a signed-out visitor to `/login`. Google-only password copy was not checked in the browser: that needs a Google couple session and the redeployed API.
+
+The small coding batches are finished. What still needs you is listed in the reply that closed this batch.
+
+### 2026-12-23 · Small audit items, batch 5c: honeymoon, real weddings and Journal
+
+- **Honeymoon pages:** empty destination and landing sections hide; "Best from" shows only when months exist; stay highlights link only to published stay pages; package copy says "Ways to take it"; landing copy says "Hand-picked stays"; success screens say the team or hotel will reply on WhatsApp, not that a confirmation arrives in minutes.
+- **Sample forms:** `/api/enquiries` and `/api/planning-requests` no longer touch localStorage on the server. The browser stores the record after a `sample: true` reply. Destination planning sends plan-tray moments and an optional mood.
+- **Hotel studio:** autosave errors from the API show on the matching hotel field (property type, rooms, getting there).
+- **Journal:** with `API_URL` set and no Sanity, the Journal is empty. Sample articles stay in sample mode only. A missing date no longer crashes the page. Homepage Journal photos go through `<Photo>`. `.env.example` lists `SANITY_PROJECT_ID`, `SANITY_DATASET` and `SANITY_REVALIDATE_SECRET`.
+- **Real weddings:** shortlist fetch failures stop the loading state; the sitemap pages stories 500 at a time; "Submit a wedding" goes to `/vendor-studio/weddings`; submission photos upload with empty alt text so publish still needs a real description.
+- Until the live API is redeployed, a missing `GET /v1/honeymoon/stays` or `GET /v1/real-weddings/cities` no longer crashes `/honeymoon` or `/real-weddings` (those lists stay empty).
+- Contract: Journal remote fallback, booking moments ≤ 20, real-wedding routes point at `/v1/real-weddings`.
+- Lint, typecheck, `npm run test` (101) and build pass.
+
+Next up: deploy the API, then the website and admin, then the remaining launch items that need you.
+
+### 2026-12-22 · Small audit items, batch 5b: Soulmates
+
+- **Introductions:** "For you" lists every introduction the member has not answered (not only the last seven days); a new "Waiting for their answer" section shows people they said yes to (the other side's "not for me" stays hidden). The team's introduction note is no longer sent to members. In sample mode a reply to someone who already said no is refused like on the API.
+- **Undo on the profile page** works: after "Not for me" the page stays until the toast is closed, Undo puts the introduction back, closing the toast returns to Soulmates.
+- **Activity dot** (`useSoulmatesActivityDot`, `markSoulmatesSeen`): new introductions or interest since the member last opened Soulmates.
+- **Edit page** shows "Saved" (the message survives the form re-seeding), marks photos "In review" / "Not approved" with the team's reason, and shows why an identity document was not accepted.
+- **Create form:** at least one photo is required to submit (the team can't verify without one); resuming a draft that has a usable document opens the review step; a rejected document asks for a new upload instead of saying "already on file".
+- **Own preview** shows what an introduced member sees: approved photos only, the photo setting respected, and no "Verified" badge until the profile is verified.
+- **Photo links** (1 hour) are reloaded after 45 minutes when the tab is in view or regains focus.
+- Sample mode mirrors the API: submit needs a photo, a suspended profile can't be deleted.
+- Shared types: `SoulmateIntroductions.waitingForThem`, `SoulmatePhoto.rejectReason`; `SoulmateMemberIntroduction.note` removed. Contract updated.
+- Lint, typecheck, `npm run test` (101) and build pass.
+
+Next up (batch 5c): honeymoon and real weddings small items.
+
+### 2026-12-22 · Small audit items, batch 5a: vendor and couple screens
+
+- **Vendor studio** loads the account and listing once per visit (it reloaded on every page change and could overwrite newer autosaved work), and shows "We couldn't load your profile" instead of an endless skeleton when the listing fails to load.
+- **Enquiry drawer (vendor):** a failed status change or note save now says so.
+- **Keep me signed in survives a password change:** sign-in routes set the session through `setSessionCookies` (src/lib/vendor-session.ts), which also remembers the choice in an httpOnly `wedoura_keep` cookie; `/api/auth/change-password` passes it to the API and keeps the cookie lifetime. Sign-out clears both.
+- **Catalogue cache** (categories, cities) refreshes every 5 minutes instead of never.
+- **Shortlist "Enquire with all":** when some vendors fail, the drawer says which ones and a retry sends only to those (no duplicates).
+- **Profile enquiry form** checks the WhatsApp number like the API (10-digit Indian mobile) instead of accepting 8 digits.
+- `/demo` is a 404 once the site runs on the API; duplicate `notFound` removed from the vendor page; the empty account WhatsApp row is hidden; by-slugs routes allow 300 slugs (the API shortlist limit); the shortlist drawer encodes slugs; moodboards copy no longer says "until accounts arrive"; placeholder social links removed (hidden until the client gives the real ones).
+- Contract: forgot-password mail and the `keepSignedIn` change-password field.
+- Lint, typecheck, `npm run test` (101) and build pass.
+
+### 2026-12-22 · Audit fixes, batch 4: security
+
+- **CI:** `.github/workflows/checks.yml` runs lint, typecheck, `npm run test` and build (sample data, no `API_URL`) on every push and pull request. It deploys nothing.
+- Contract: couple Google sign-in's new `existing_login` error, and that Google replaces the unverified password of a website-made login (the couple can use "Forgot password"). The API change is in the server's `docs/build/PROGRESS.md`; the website already shows the API's message.
+- No website code changed this batch; lint, typecheck, tests and build passed at the end of batch 3.
+
+Next up: the remaining audit items are operations (see the server PROGRESS): finish and deploy the rules files, `LEGACY_API`, the test listing, staging, backups, error tracking, mail provider.
+
+### 2026-12-22 · Audit fixes, batch 3: real weddings, Soulmates
+
+- **Edit after "Edits requested".** `/vendor-studio/weddings` shows "Edit and send again" on a submission waiting for edits; the form opens filled in and sends it back for review (`updateWeddingSubmission` in src/lib/vendor-api.ts → `PATCH /v1/me/wedding-submissions/{id}` through the `/api/me` proxy; local mock does the same).
+- **Story link for the vendor.** A published submission links to `/real-weddings/{storySlug}` (`WeddingSubmission.storySlug`, shared type).
+- **Real weddings city filter** lists cities that have a story (`listWeddingCities` → `GET /v1/real-weddings/cities`), named through `listAllCities()`, so a story in a city with no published vendor is filterable and named.
+- **No likes on stories (D-37).** The like button, `src/lib/wedding-likes.ts`, `src/lib/format-count.ts` and `RealWedding.likeCount` (and the invented sample counts) are gone. Cards keep save and share.
+- **Soulmates WhatsApp.** The create form asks every member for the WhatsApp number to share after a match ("myself" included) and no longer copies the team-only mobile number into it.
+- **Soulmates member home** keeps introductions and matches for paused, hidden and re-reviewed members (it showed them only when the status was exactly `live`).
+- Contract: PATCH submission route, photo link rule, `storySlug`, `/real-weddings/cities`, no likes.
+- Lint, typecheck, `npm run test` (101) and build pass.
+
+Next up (batch 4): security code (mail redirect off in production, `trust proxy`, couple Google sign-in on someone else's password account, Firestore and Storage rules files, CI lint and test steps).
+
+### 2026-12-22 · Audit fixes, batch 2: forms and vendor flows
+
+- **Turnstile on every public form.** `src/lib/turnstile.ts` gets a fresh token per submission when `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set (invisible; Cloudflare only shows a small box when it needs a click). `postForm` (src/lib/forms-client.ts) adds it as `turnstileToken`, so enquiries, planning, honeymoon and newsletter forms all carry it. Without the key nothing changes. Set the key on the website and `TURNSTILE_SECRET` on the API together.
+- **Shortlist cleared on sign-out.** `coupleLogout` empties the device shortlist (`clearSaved` in src/lib/saved.ts) for a live couple account, whose list is kept on the account. Before, the next person to sign in on that device had it merged into theirs. The local demo keeps its list.
+- **Vendor "Continue with Google"** on the live site. `/vendor/login` reads the same Google client ID as the couple login; `vendorGoogleRemote` → `/api/auth/vendor/google` → `POST /v1/auth/vendor/google`. It only signs in an existing vendor account with that email.
+- **Invited vendors can finish.** An applied account with no identity document (made by the team's invite) sees "Upload your ID to finish your application" with the ID form (type not locked) instead of "under review". It posts to the same `/api/me/identity-document` with `consentAt`.
+- **No placeholder WhatsApp number.** The couple and vendor login footers use `HELP_LINK` (src/lib/site-config.ts): WhatsApp when `SITE_WHATSAPP` is filled in, otherwise "Email us" to `SITE_EMAIL`.
+- Vendor sign-up copy no longer promises budgets "straight to your WhatsApp"; it says what happens (email and dashboard).
+- Contract: vendor Google, the invited-vendor document upload, Turnstile and the "saved means ok" rule in `docs/api-contract.md`. `NEXT_PUBLIC_TURNSTILE_SITE_KEY` added to `.env.example`.
+- Lint, typecheck, `npm run test` (101) and build pass.
+
+Next up (batch 3): real weddings (edit after "Edits requested", story link for the vendor, story-cities filter, remove likes, photo checks, clean-up script, sample flag) and the Soulmates medium bugs.
+
+### 2026-12-22 · Audit fixes, batch 1: clearing optional fields; honeymoon fixes
+
+- **Optional fields can be cleared.** JSON drops `undefined`, so emptying a field used to keep the old value on the server. `listingPatchPayload` (src/lib/remote-vendor-store.ts) now sends `null` for emptied top-level listing fields (team, years, travels, starting price, founder, interview, cover, about photo, avatar, venue, travel, availability) and `""` for emptied contact fields. Enquiry notes send `""` when cleared; Soulmates sends `""` for an emptied community, income band and preferences note. Tests in `tests/lib/listing-patch.test.ts`.
+- **Stays list in one call.** `listStays` on the live API reads `GET /v1/honeymoon/stays` (`remoteListStays`) instead of loading every hotel's profile one by one. The stay page (`/honeymoon/stays/[slug]`) is `force-dynamic` and prerenders nothing on the live API, so a newly published hotel works straight away.
+- **Booking details reach the vendor.** `normalizeInquiry` keeps the `booking` block; the dashboard enquiry drawer shows check-in, check-out or arrival, guests, room, moments and requests (`bookingLines` in src/lib/inquiry.ts).
+- **Agency details on the profile.** A travel agency's destinations and registrations show in the About section when filled in.
+- Contract: `GET /honeymoon/stays` added to `docs/api-contract.md`.
+- The API changes this needs (stays route, `partner` on enquiries) are in the server's `docs/build/PROGRESS.md`. **Deploy the API before the website**, because the website now calls `/v1/honeymoon/stays`.
+- Lint, typecheck, `npm run test` (101) and build pass.
+
+Next up (batch 2): duplicate enquiries when mail fails; enquiry email for a vendor without a public email; the Turnstile widget; clearing the shortlist on logout; contact messages labelled "planning"; vendor Google sign-in; invited vendors' dead end; "Request changes" state; emails on suspend, unpublish and request-changes; the placeholder WhatsApp number.
+
+### 2026-12-22 · Full audit, then the six must-fix bugs
+
+A full audit of the website, admin and API (live API checked read-only) found about 20 real bugs. This session fixed the most serious ones:
+
+- **Soulmates create page no longer wipes a profile.** `/soulmates/create` only opens a draft or a "changes requested" profile. Any other profile (in review, live, paused, hidden, rejected, suspended) sends the member to `/soulmates/me`, both on load and again before the first save (for someone who signs in during the flow). Before, it started empty and the first save replaced the profile and deleted its photos.
+- **Homepage real weddings use each story's own cover.** `HomeWeddings` dropped the fixed reference images (`FEATURED_COVERS`, `STRIP_IMAGES`) and renders `story.cover` through `<Photo>`. The six-up strip shows only real stories and is hidden when there are none.
+- **The shortlist drawer on `/vendors` no longer fetches in a loop.** `useSavedVendors` / `useSavedStories` (src/lib/saved.ts) return memoised lists, so effects that depend on them run once per change. An empty shortlist now says so instead of "Loading…".
+- **Live vendor login no longer signs into the demo account.** `VendorLoginClient` dropped the extra `login(DEMO_EMAIL, …)` after a real sign-in. The live studio reads everything from the API; local demo logins are unchanged.
+- The server side of this session (planning cities from the catalogue; no Soulmates match with a hidden or suspended member) is in the server's `docs/build/PROGRESS.md`.
+- Lint, typecheck, `npm run test` (98) and build pass.
+
+Next up, from the audit: optional fields that can't be cleared (vendor dashboard, Soulmates, enquiry notes); the honeymoon fixes (package nights, half-filled rows, stay page `force-dynamic`, showing booking and agency details); vendor "Continue with Google"; clearing the shortlist on logout; the Turnstile token.
 
 ### 2026-12-22 · Soulmates, part 3: member pages on the API
 
